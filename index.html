@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SimpleDrop｜ブラウザでファイルを共有</title>
 <meta name="description" content="同じネットワーク内の端末や、ルームコードで招待した相手に、ブラウザからすばやくファイルを送れます。">
 <meta name="robots" content="noindex, nofollow">
@@ -12,1476 +12,589 @@
 <link href="favicon/180.png" rel="apple-touch-icon" type="image/png">
 <link href="favicon/152.png" rel="apple-touch-icon-precomposed" type="image/png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#F6FBF8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#F3F8F5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1512" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
+:root {
+  color-scheme: light dark;
+  --bg: #F3F8F5;
+  --surface: #FFFFFF;
+  --sunken: #E8F1EC;
+  --ink: #14231B;
+  --sub: #4A5F54;
+  --line: #D3E2D9;
+  --accent: #1F8A5F;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DCEFE5;
+  --ok: #1F8A5F;
+  --danger: #C4593D;
+  --scrim: rgba(20, 35, 27, 0.6);
+  --shadow: 0 1px 2px rgba(20, 60, 40, 0.06), 0 8px 24px rgba(20, 60, 40, 0.1);
+  --av-bg: 88%;
+  --av-fg: 30%;
+}
+@media (prefers-color-scheme: dark) {
   :root {
-    color-scheme: dark light;
     --bg: #0F1512;
-    --panel: #161F1B;
-    --panel-raised: #1D2924;
-    --accent: #7FE0B5;
-    --accent-dim: #4E8F72;
-    --text: #EAF2ED;
+    --surface: #161F1B;
+    --sunken: #1D2924;
+    --ink: #EAF2ED;
     --sub: #A9BDB2;
-    --warn: #E0947F;
     --line: #253128;
-    --on-accent: #0F1512;
-    --accent-rgb: 127, 224, 181;
-    --scrim-rgb: 15, 21, 18;
-    --shadow-rgb: 0, 0, 0;
-    --grad-a: #0F1512;
-    --grad-b: #14261E;
-    --grad-c: #0B2A25;
-    --glow-alpha: 0.16;
-  }
-
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg: #F3F8F5;
-      --panel: #FFFFFF;
-      --panel-raised: #E8F1EC;
-      --accent: #1F8A5F;
-      --accent-dim: #6FB596;
-      --text: #14231B;
-      --sub: #4A5F54;
-      --warn: #C4593D;
-      --line: #D3E2D9;
-      --on-accent: #FFFFFF;
-      --accent-rgb: 31, 138, 95;
-      --scrim-rgb: 20, 35, 27;
-      --shadow-rgb: 20, 60, 40;
-      --grad-a: #F6FBF8;
-      --grad-b: #E6F3EC;
-      --grad-c: #D5EBE3;
-      --glow-alpha: 0.14;
-    }
-  }
-
-  * { box-sizing: border-box; }
-
-  html {
-    background: var(--grad-a);
-  }
-
-  html, body {
-    margin: 0;
-    padding: 0;
-    color: var(--text);
-    font-family: "Zen Kaku Gothic New", sans-serif;
-    height: 100%;
-    overflow: hidden;
-  }
-
-  body {
-    padding-left: env(safe-area-inset-left, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
-    height: 100vh;
-    height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    background:
-      radial-gradient(ellipse at 15% 0%, rgba(var(--accent-rgb), var(--glow-alpha)) 0%, transparent 55%),
-      linear-gradient(160deg, var(--grad-a) 0%, var(--grad-b) 55%, var(--grad-c) 100%);
-    background-attachment: fixed;
-  }
-
-  header {
-    flex-shrink: 0;
-    padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 4px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-width: 680px;
-    width: 100%;
-    margin: 0 auto;
-  }
-
-  header h1 {
-    font-size: 30px;
-    font-weight: 700;
-    margin: 0;
-    letter-spacing: 0.02em;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  header h1 .site-icon {
-    font-size: 26px;
-    color: var(--accent);
-    flex-shrink: 0;
-  }
-
-  .install-btn {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--panel-raised);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 10px 18px;
-    min-height: 44px;
-    font-family: inherit;
-    font-size: 15px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color 0.2s ease, transform 0.15s ease;
-  }
-
-  .install-btn[hidden] {
-    display: none;
-  }
-
-  .install-btn:hover {
-    border-color: var(--accent-dim);
-  }
-
-  .install-btn:active {
-    transform: scale(0.96);
-  }
-
-  header p {
-    margin: 0;
-    color: var(--sub);
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  .status-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 6px;
-    padding: 8px 14px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    font-size: 15px;
-    color: var(--sub);
-    flex-wrap: wrap;
-  }
-
-  .status-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--warn);
-    transition: background 0.4s ease;
-  }
-
-  .status-dot.connected {
-    background: var(--accent);
-    box-shadow: 0 0 8px var(--accent);
-  }
-
-  .you-name {
-    color: var(--accent);
-    font-weight: 500;
-    cursor: pointer;
-    background: var(--panel-raised);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 6px 14px;
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .you-name::after {
-    content: "\f304";
-    font-family: "Font Awesome 6 Free";
-    font-weight: 900;
-    font-size: 12px;
-    color: var(--sub);
-  }
-
-  .you-name:has(input)::after { content: none; }
-
-  .you-name:hover {
-    opacity: 0.85;
-  }
-
-  .name-input {
-    background: var(--bg);
-    color: var(--text);
-    border: 1.5px solid var(--accent-dim);
-    border-radius: 8px;
-    padding: 4px 8px;
-    font-family: inherit;
-    font-size: 16px;
-    outline: none;
-    width: 160px;
-  }
-
-  .transfer-warning {
-    flex-shrink: 0;
-    margin: 6px auto 0;
-    width: calc(100% - 40px);
-    max-width: 640px;
-    padding: 12px 16px;
-    border-radius: 10px;
-    background: rgba(var(--accent-rgb), 0.12);
-    border: 1px solid var(--accent-dim);
-    color: var(--text);
-    font-size: 14px;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .transfer-warning:not([hidden]) {
-    display: flex;
-  }
-
-  .transfer-warning i {
-    color: var(--warn);
-    flex-shrink: 0;
-  }
-
-  main {
-    flex: 1 1 0;
-    min-height: 0;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px 16px;
-  }
-
-  #field {
-    position: relative;
-    width: 100%;
-    max-width: 680px;
-    height: 100%;
-    max-height: 560px;
-  }
-
-  .empty-hint {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    color: var(--sub);
-    font-size: 18px;
-    line-height: 1.8;
-    padding: 0 16px;
-    gap: 24px;
-    transition: opacity 0.3s ease;
-  }
-
-  .empty-hint-text {
-    pointer-events: none;
-  }
-
-  .qr-btn {
-    pointer-events: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--panel-raised);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 14px 24px;
-    min-height: 48px;
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color 0.2s ease, transform 0.15s ease;
-  }
-
-  .qr-btn:hover {
-    border-color: var(--accent-dim);
-  }
-
-  .qr-btn:active {
-    transform: scale(0.96);
-  }
-
-  .peer-grid {
-    --node-size: 136px;
-    position: absolute;
-    inset: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(var(--node-size) + 8px), 1fr));
-    grid-auto-rows: max-content;
-    justify-items: center;
-    align-content: start;
-    gap: 12px;
-    padding: 10px 4px 12px;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  .peer-grid::-webkit-scrollbar { display: none; }
-
-  .peer-grid[hidden] { display: none; }
-
-  .peer-node.in-grid {
-    position: relative;
-    left: auto;
-    top: auto;
-    margin: 0;
-  }
-
-  .cancel-btn {
-    background: var(--panel-raised);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 8px 14px;
-    min-height: 44px;
-    font-family: inherit;
-    font-size: 14px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-
-  .cancel-btn:hover { border-color: var(--warn); color: var(--warn); }
-
-  .qr-sheet {
-    max-width: 360px;
-    text-align: center;
-  }
-
-  .qr-sheet h2 {
-    margin: 0 0 4px;
-    font-size: 20px;
-  }
-
-  .qr-sheet .desc {
-    margin: 0 0 20px;
-    color: var(--sub);
-    font-size: 15px;
-  }
-
-  .qr-box {
-    background: #FFFFFF;
-    border-radius: 16px;
-    padding: 16px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 16px;
-  }
-
-  .qr-box canvas {
-    display: block;
-  }
-
-  .qr-url {
-    font-size: 13px;
-    color: var(--sub);
-    word-break: break-all;
-    margin-bottom: 20px;
-  }
-
-  .peer-node {
-    position: absolute;
-    width: 136px;
-    height: 136px;
-    margin-left: -68px;
-    margin-top: -68px;
-    border-radius: 50%;
-    background: var(--panel-raised);
-    border: 2px solid var(--accent-dim);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    cursor: pointer;
-    opacity: 0;
-    animation: drift 6s ease-in-out infinite, fade-in 0.5s ease forwards;
-    animation-delay: var(--drift-delay, 0s), 0s;
-    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  .peer-node:hover {
-    transform: scale(1.08);
-    border-color: var(--accent-dim);
-    box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.15);
-  }
-
-  .peer-node.leaving {
-    animation: vanish 0.5s cubic-bezier(0.4, 0, 1, 1) forwards;
-    pointer-events: none;
-  }
-
-  .peer-node .glow {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent), 0 0 20px var(--accent);
-  }
-
-  .peer-node .peer-name {
-    font-size: 17px;
-    font-weight: 700;
-    text-align: center;
-    padding: 0 4px;
-    line-height: 1.3;
-    white-space: nowrap;
-  }
-
-  @keyframes drift {
-    0%, 100% { transform: translate(0, 0); }
-    50% { transform: translate(0, -5px); }
-  }
-
-  .peer-node:hover { animation-play-state: paused; }
-
-  .peer-node {
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-    touch-action: manipulation;
-  }
-
-  .peer-node.pressing {
-    transform: scale(0.94);
-    border-color: var(--accent);
-    box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.18), 0 0 28px rgba(var(--accent-rgb), 0.22);
-    animation-play-state: paused;
-  }
-
-  @keyframes fade-in {
-    from { opacity: 0; transform: scale(0.7); }
-    to { opacity: 1; transform: scale(1); }
-  }
-
-  @keyframes fade-out {
-    from { opacity: 1; transform: scale(1); }
-    to { opacity: 0; transform: scale(0.6); }
-  }
-
-  @keyframes vanish {
-    0% {
-      opacity: 1;
-      filter: blur(0);
-      transform: scale(1) translateY(0);
-    }
-    40% {
-      opacity: 0.8;
-      filter: blur(1px);
-      transform: scale(1.05) translateY(-2px);
-    }
-    100% {
-      opacity: 0;
-      filter: blur(6px);
-      transform: scale(0.4) translateY(-18px);
-    }
-  }
-
-  #log {
-    flex-shrink: 0;
-    max-width: 680px;
-    margin: 0 auto;
-    width: 100%;
-    max-height: 34vh;
-    overflow-y: auto;
-    padding: 6px 20px calc(16px + env(safe-area-inset-bottom, 0px));
-    overscroll-behavior: contain;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  #log::-webkit-scrollbar {
-    display: none;
-  }
-
-  #log:empty {
-    display: none;
-  }
-
-  .log-title {
-    font-size: 15px;
-    color: var(--sub);
-    margin: 4px 0;
-  }
-
-  .transfer-card {
-    position: relative;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 12px 52px 12px 14px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-    animation: fade-in 0.4s ease;
-  }
-
-  .transfer-close {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: var(--panel-raised);
-    border: 1px solid var(--line);
-    color: var(--sub);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-    cursor: pointer;
-    padding: 0;
-  }
-
-  .transfer-close:hover {
-    color: var(--text);
-    border-color: var(--accent-dim);
-  }
-
-  .transfer-icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 12px;
-    background: var(--panel-raised);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    color: var(--accent);
-    flex-shrink: 0;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .transfer-icon img,
-  .transfer-icon video {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    background: var(--panel-raised);
-  }
-
-  .transfer-icon .badge {
-    position: absolute;
-    right: 3px;
-    bottom: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: rgba(var(--scrim-rgb), 0.72);
-    color: var(--text);
-    font-size: 9px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding-left: 1px;
-  }
-
-  .transfer-info {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .transfer-info .fname {
-    font-size: 17px;
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .transfer-info .fmeta {
-    font-size: 14px;
-    color: var(--sub);
-    margin-top: 2px;
-  }
-
-  .progress-track {
-    height: 6px;
-    background: var(--line);
-    border-radius: 3px;
-    overflow: hidden;
-    margin-top: 8px;
-  }
-
-  .progress-fill {
-    height: 100%;
-    background: var(--accent);
-    width: 0%;
-    transition: width 0.15s ease;
-  }
-
-  .transfer-card.transfer-failed {
-    border-color: var(--warn);
-  }
-
-  .transfer-card.transfer-failed .fmeta {
-    color: var(--warn);
-  }
-
-  .transfer-card.transfer-failed .transfer-icon {
-    color: var(--warn);
-  }
-
-  .progress-track.failed .progress-fill {
-    background: var(--warn);
-  }
-
-  .dl-btn {
-    background: var(--accent);
-    color: var(--on-accent);
-    border: none;
-    border-radius: 10px;
-    padding: 12px 18px;
-    min-height: 48px;
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    transition: opacity 0.2s ease;
-  }
-
-  .dl-btn:hover { opacity: 0.85; }
-
-  .overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(var(--scrim-rgb), 0.72);
-    backdrop-filter: blur(6px);
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    z-index: 20;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease;
-  }
-
-  .overlay.open {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .sheet {
-    width: 100%;
-    max-height: 94vh;
-    max-height: 94dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    max-width: 560px;
-    background: var(--panel);
-    border-top-left-radius: 24px;
-    border-top-right-radius: 24px;
-    padding: 24px 24px calc(28px + env(safe-area-inset-bottom, 0px));
-    transform: translateY(100%);
-    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.3s ease;
-    border-top: 1px solid var(--line);
-  }
-
-  .overlay.open .sheet {
-    transform: translateY(0);
-  }
-
-  .sheet.stretching {
-    box-shadow: 0 120px 0 0 var(--panel);
-  }
-
-  @media (min-width: 769px) {
-    .overlay {
-      align-items: center;
-    }
-
-    .sheet {
-      max-width: 460px;
-      border-radius: 24px;
-      border-top: 1px solid var(--line);
-      transform: translateY(24px) scale(0.97);
-      opacity: 0;
-    }
-
-    .overlay.open .sheet {
-      transform: translateY(0) scale(1);
-      opacity: 1;
-    }
-  }
-
-  .sheet-header {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: -8px -8px 10px;
-    padding: 8px 8px;
-    touch-action: none;
-    cursor: grab;
-  }
-
-  @media (min-width: 769px) {
-    .sheet-header {
-      display: none;
-    }
-  }
-
-  .sheet-handle {
-    width: 36px;
-    height: 4px;
-    background: var(--line);
-    border-radius: 2px;
-  }
-
-  .sheet h2 {
-    font-size: 22px;
-    margin: 0 0 6px;
-    font-weight: 700;
-    line-height: 1.4;
-  }
-
-  .sheet .to-name {
-    color: var(--accent);
-  }
-
-  .sheet p.desc {
-    color: var(--sub);
-    font-size: 16px;
-    margin: 0 0 18px;
-  }
-
-  .drop-zone {
-    border: 1.5px dashed var(--line);
-    border-radius: 16px;
-    padding: 40px 20px;
-    text-align: center;
-    background: rgba(var(--accent-rgb), 0.05);
-    cursor: pointer;
-    transition: border-color 0.2s ease, background 0.2s ease;
-  }
-
-  .drop-zone:hover, .drop-zone.dragover {
-    border-color: var(--accent-dim);
-    background: var(--panel-raised);
-  }
-
-  .drop-zone .dz-icon {
-    font-size: 36px;
-    margin-bottom: 10px;
-    color: var(--accent);
-  }
-
-  .drop-zone .dz-text {
-    font-size: 18px;
-    color: var(--text);
-  }
-
-  .drop-zone .dz-sub {
-    font-size: 15px;
-    color: var(--sub);
-    margin-top: 4px;
-  }
-
-  .sheet-close {
-    display: block;
-    width: 100%;
-    margin: 16px 0 0;
-    padding: 14px 20px;
-    min-height: 48px;
-    background: var(--panel-raised);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    color: var(--text);
-    font-size: 16px;
-    cursor: pointer;
-    font-family: inherit;
-  }
-
-  input[type=file] { display: none; }
-
-  .sheet-tabs {
-    display: flex;
-    gap: 6px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 4px;
-    margin: 0 0 18px;
-  }
-
-  .sheet-tab {
-    flex: 1;
-    background: none;
-    border: none;
-    border-radius: 10px;
-    padding: 13px 8px;
-    min-height: 48px;
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--sub);
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease;
-  }
-
-  .sheet-tab i { margin-right: 6px; }
-
-  .sheet-tab.active {
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 700;
-  }
-
-  .sheet-pane { display: none; }
-  .sheet-pane.active { display: block; }
-
-  .msg-input {
-    width: 100%;
-    min-height: 120px;
-    max-height: 32vh;
-    resize: none;
-    background: var(--bg);
-    color: var(--text);
-    border: 1.5px solid var(--line);
-    border-radius: 16px;
-    padding: 14px 16px;
-    font-family: inherit;
-    font-size: 17px;
-    line-height: 1.6;
-    outline: none;
-    transition: border-color 0.2s ease;
-  }
-
-  .msg-input:focus { border-color: var(--accent-dim); }
-  .msg-input::placeholder { color: var(--sub); opacity: 0.7; }
-
-  .msg-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 12px;
-  }
-
-  .msg-hint {
-    font-size: 14px;
-    color: var(--sub);
-    line-height: 1.4;
-  }
-
-  .send-btn {
-    background: var(--accent);
-    color: var(--on-accent);
-    border: none;
-    border-radius: 12px;
-    padding: 14px 26px;
-    min-height: 52px;
-    font-family: inherit;
-    font-size: 17px;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    transition: opacity 0.2s ease;
-  }
-
-  .send-btn:hover { opacity: 0.85; }
-  .send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-  .send-btn i { margin-right: 6px; }
-
-  .alert-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(var(--scrim-rgb), 0.78);
-    backdrop-filter: blur(8px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    z-index: 40;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease;
-  }
-
-  .alert-overlay.open {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .alert-box {
-    width: 100%;
-    max-width: 480px;
-    max-height: 90vh;
-    max-height: 90dvh;
-    display: flex;
-    flex-direction: column;
-    background: var(--panel);
-    border: 1px solid var(--accent-dim);
-    border-radius: 22px;
-    padding: 22px 22px 18px;
-    box-shadow: 0 0 40px rgba(var(--accent-rgb), 0.12), 0 20px 60px rgba(var(--shadow-rgb), 0.5);
-    transform: translateY(14px) scale(0.96);
-    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
-  }
-
-  .alert-overlay.open .alert-box { transform: translateY(0) scale(1); }
-
-  .alert-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-
-  .alert-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: var(--panel-raised);
-    color: var(--accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-    flex-shrink: 0;
-  }
-
-  .alert-from {
-    font-size: 15px;
-    color: var(--sub);
-    line-height: 1.4;
-    min-width: 0;
-  }
-
-  .alert-from strong {
-    display: block;
-    font-size: 18px;
-    color: var(--accent);
-    font-weight: 700;
-  }
-
-  .alert-count {
-    margin-left: auto;
-    font-size: 14px;
-    color: var(--sub);
-    background: var(--panel-raised);
-    border-radius: 999px;
-    padding: 4px 12px;
-    flex-shrink: 0;
-  }
-
-  .alert-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 14px 16px;
-    font-size: 18px;
-    line-height: 1.7;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  .alert-body a {
-    color: var(--accent);
-    text-decoration: underline;
-    text-decoration-color: var(--accent-dim);
-    text-underline-offset: 3px;
-    background: rgba(var(--accent-rgb), 0.1);
-    border-radius: 6px;
-    padding: 1px 4px;
-    margin: 0 -1px;
-    -webkit-tap-highlight-color: rgba(var(--accent-rgb), 0.25);
-  }
-
-  .alert-body a:active { background: rgba(var(--accent-rgb), 0.28); }
-
-  .alert-actions {
-    display: flex;
-    gap: 10px;
-    margin-top: 16px;
-  }
-
-  .alert-btn {
-    flex: 1;
-    background: var(--panel-raised);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 15px 10px;
-    min-height: 52px;
-    font-family: inherit;
-    font-size: 17px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: opacity 0.2s ease, background 0.2s ease;
-  }
-
-  .alert-btn { white-space: nowrap; }
-  .alert-btn i { margin-right: 6px; }
-  .alert-btn:hover { opacity: 0.85; }
-
-  .alert-btn.primary {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-    font-weight: 700;
-  }
-
-  .alert-btn.done {
-    background: var(--accent-dim);
-    color: var(--on-accent);
-    border-color: var(--accent-dim);
-  }
-
-  .toast {
-    position: fixed;
-    left: 50%;
-    top: calc(16px + env(safe-area-inset-top, 0px));
-    transform: translate(-50%, -20px);
-    background: var(--panel-raised);
-    color: var(--text);
-    border: 1px solid var(--accent-dim);
-    border-radius: 999px;
-    padding: 13px 22px;
-    font-size: 16px;
-    z-index: 60;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease, transform 0.25s ease;
-    white-space: normal;
-    text-align: center;
-    max-width: calc(100% - 32px);
-    width: max-content;
-  }
-
-  .toast.show {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-
-  .toast i { color: var(--accent); margin-right: 8px; }
-
-  .room-chip {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--panel-raised);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 6px 14px;
-    min-height: 36px;
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color 0.2s ease, transform 0.15s ease;
-  }
-
-  .room-chip i { color: var(--accent); }
-  .room-chip:hover { border-color: var(--accent-dim); }
-  .room-chip:active { transform: scale(0.96); }
-
-  .room-chip.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-
-  .room-chip.active i { color: var(--on-accent); }
-
-  .hint-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    justify-content: center;
-    pointer-events: none;
-  }
-
-  .hint-actions .qr-btn { pointer-events: auto; }
-
-  .room-create {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .room-divider {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 18px 0;
-    color: var(--sub);
-    font-size: 14px;
-  }
-
-  .room-divider::before,
-  .room-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--line);
-  }
-
-  .room-join-row {
-    display: flex;
-    gap: 10px;
-  }
-
-  .code-input {
-    flex: 1;
-    min-width: 0;
-    background: var(--bg);
-    color: var(--text);
-    border: 1.5px solid var(--line);
-    border-radius: 14px;
-    padding: 12px 16px;
-    min-height: 52px;
-    font-family: inherit;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: 0.24em;
-    text-align: center;
-    text-transform: uppercase;
-    outline: none;
-    transition: border-color 0.2s ease;
-  }
-
-  .code-input:focus { border-color: var(--accent-dim); }
-
-  .code-input::placeholder {
-    color: var(--sub);
-    opacity: 0.7;
-    font-size: 16px;
-    font-weight: 400;
-    letter-spacing: normal;
-    text-transform: none;
-  }
-
-  .room-note {
-    margin: 16px 0 0;
-    color: var(--sub);
-    font-size: 13px;
-    line-height: 1.7;
-  }
-
-  .room-code-display {
-    display: block;
-    width: 100%;
-    margin: 0 0 14px;
-    padding: 16px 8px 16px calc(8px + 0.18em);
-    background: var(--bg);
-    color: var(--accent);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    font-family: inherit;
-    font-size: 38px;
-    font-weight: 900;
-    letter-spacing: 0.18em;
-    text-align: center;
-    cursor: pointer;
-    transition: border-color 0.2s ease;
-  }
-
-  .room-code-display:hover { border-color: var(--accent-dim); }
-
-  .room-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .room-actions .alert-btn {
-    width: 100%;
-    flex: none;
-  }
-
-  @media (max-width: 360px) {
-    .room-chip { padding: 4px 10px; font-size: 13px; }
-    .code-input { font-size: 18px; letter-spacing: 0.16em; }
-    .room-code-display { font-size: 30px; }
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .peer-node.drop-target {
-    transform: scale(1.08);
-    border-color: var(--accent);
-    box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.18), 0 0 28px rgba(var(--accent-rgb), 0.22);
-    animation-play-state: paused;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .peer-node { animation: fade-in 0.3s ease forwards; }
-    .sheet, .overlay, .alert-box, .toast { transition-duration: 0.01s; }
-  }
-
-  @media (max-width: 480px) {
-    header { padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 2px; }
-    header h1 { font-size: 24px; }
-    header p { font-size: 14px; line-height: 1.5; }
-    .status-row { font-size: 14px; }
-    .empty-hint { font-size: 16px; }
-    .peer-node { width: 112px; height: 112px; margin-left: -56px; margin-top: -56px; }
-    .peer-node .peer-name { font-size: 15px; }
-    .peer-grid { --node-size: 112px; }
-  }
-
-  @media (max-height: 640px) {
-    header p { display: none; }
-    header { padding-top: 12px; }
-    #log { max-height: 150px; }
-  }
-
-  @media (max-width: 360px) {
-    header { padding-left: 12px; padding-right: 12px; }
-    header h1 { font-size: 22px; gap: 8px; }
-    header h1 .site-icon { font-size: 22px; }
-    .install-label { display: none; }
-    .install-btn { padding: 10px 14px; }
-    .status-row { padding: 6px 10px; gap: 6px; font-size: 13px; }
-    .you-name { padding: 4px 10px; }
-    .name-input { width: 120px; }
-    .transfer-warning { width: calc(100% - 24px); font-size: 13px; padding: 10px 12px; }
-    main { padding: 6px 10px; }
-    #log { padding-left: 12px; padding-right: 12px; }
-    .transfer-card { gap: 10px; padding: 10px 48px 10px 10px; }
-    .transfer-icon { width: 48px; height: 48px; }
-    .transfer-info .fname { font-size: 15px; }
-    .transfer-info .fmeta { font-size: 13px; }
-    .dl-btn { padding: 10px 12px; font-size: 14px; }
-    .sheet { padding-left: 16px; padding-right: 16px; }
-    .sheet h2 { font-size: 19px; }
-    .sheet-tab { font-size: 14px; }
-    .sheet-tab i { margin-right: 4px; }
-    .alert-overlay { padding: 12px; }
-    .alert-box { padding: 16px 14px 14px; }
-    .alert-body { font-size: 16px; }
-    .alert-btn { font-size: 15px; }
-    .msg-foot { flex-wrap: wrap; }
-    .send-btn { flex: 1; }
-  }
-
-  @media (max-width: 360px), (max-height: 600px) {
-    .peer-node { width: 96px; height: 96px; margin-left: -48px; margin-top: -48px; }
-    .peer-grid { --node-size: 96px; }
-    .peer-node .peer-name { font-size: 13px; line-height: 1.25; }
-    .peer-node .glow { width: 8px; height: 8px; }
-    .empty-hint { font-size: 15px; gap: 14px; }
-    .qr-btn { padding: 10px 18px; font-size: 15px; }
-  }
-
-  @media (max-height: 600px) {
-    header { padding-top: calc(8px + env(safe-area-inset-top, 0px)); gap: 2px; }
-    header h1 { font-size: 20px; }
-    header h1 .site-icon { font-size: 20px; }
-    .status-row { margin-top: 2px; padding: 4px 10px; font-size: 13px; }
-    .transfer-warning { padding: 6px 12px; font-size: 13px; }
-    #log { max-height: 30vh; gap: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-    .sheet { padding-top: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-    .sheet h2 { font-size: 18px; margin-bottom: 4px; }
-    .sheet p.desc { margin-bottom: 10px; font-size: 14px; }
-    .sheet-tabs { margin-bottom: 10px; }
-    .sheet-tab { padding: 8px; min-height: 44px; }
-    .drop-zone { padding: 18px 16px; }
-    .drop-zone .dz-icon { font-size: 28px; margin-bottom: 4px; }
-    .drop-zone .dz-text { font-size: 16px; }
-    .msg-input { min-height: 80px; padding: 10px 12px; font-size: 16px; }
-    .sheet-close { margin-top: 10px; padding: 10px; }
-    .qr-box { padding: 10px; margin-bottom: 10px; }
-    .qr-sheet .desc { margin-bottom: 10px; }
-    .qr-url { margin-bottom: 10px; }
-    .alert-head { margin-bottom: 8px; }
-    .alert-actions { margin-top: 10px; }
-  }
-
-  @media (pointer: coarse) {
-    .room-chip { min-height: 40px; }
-  }
-
-  @media (max-width: 360px) {
-    .you-label { display: none; }
-    .room-note { font-size: 12px; }
-  }
-
-  @media (max-height: 700px) {
-    .room-code-display { font-size: 30px; padding-top: 10px; padding-bottom: 10px; margin-bottom: 10px; }
-    .room-actions { gap: 8px; }
-    .room-actions .alert-btn { min-height: 46px; padding: 10px; font-size: 16px; }
-    .room-divider { margin: 12px 0; }
-    .room-note { margin-top: 10px; }
-    .code-input, .room-join-row .send-btn, .room-create { min-height: 46px; }
-  }
-
-  @media (max-height: 600px) {
-    .room-code-display { font-size: 26px; }
-    .room-actions .alert-btn { min-height: 44px; }
-    .room-note { display: none; }
-  }
+    --accent: #7FE0B5;
+    --accent-ink: #0F1512;
+    --accent-soft: #1F3A2F;
+    --ok: #7FE0B5;
+    --danger: #E0947F;
+    --scrim: rgba(15, 21, 18, 0.72);
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    --av-bg: 26%;
+    --av-fg: 80%;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  font-family: "IBM Plex Sans JP", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, p { margin: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+.app { max-width: 1040px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+
+.top {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: 0.01em; margin-right: auto; }
+.brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.brand-mark .ic { width: 20px; height: 20px; stroke-width: 2.2; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  font-size: 14px; font-weight: 600;
+  transition: transform .15s ease, border-color .2s ease;
+}
+.pill:hover { border-color: var(--sub); }
+.pill:active { transform: scale(.96); }
+.pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); letter-spacing: .06em; }
+.pill.icon-only { width: 44px; padding: 0; justify-content: center; }
+
+.banner {
+  margin: 4px 16px 0; padding: 12px 14px; border-radius: 14px;
+  background: var(--accent-soft); color: var(--ink);
+  display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500;
+}
+.banner .ic { color: var(--accent); }
+
+.layout { flex: 1; display: grid; grid-template-columns: 1fr; gap: 20px; padding: 8px 16px calc(96px + env(safe-area-inset-bottom, 0px)); align-items: start; }
+.pane { display: none; }
+.pane.on { display: block; }
+
+.me {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 22px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+}
+.me-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--sub); flex-shrink: 0; position: relative; }
+.me-dot.connected { background: var(--ok); }
+.me-dot.connected::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--ok); opacity: 0; animation: ping 2.4s ease-out infinite; }
+@keyframes ping { 0% { transform: scale(.6); opacity: .7; } 100% { transform: scale(1.4); opacity: 0; } }
+.me-body { min-width: 0; flex: 1; }
+.me-state { font-size: 12px; color: var(--sub); }
+.me-name {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  font-size: 18px; font-weight: 700; cursor: pointer; border-radius: 8px; min-height: 28px;
+}
+.me-name::after { content: "✎"; font-size: 13px; color: var(--sub); font-weight: 400; }
+.me-name:has(input)::after { content: none; }
+.name-input {
+  width: 100%; max-width: 220px; font: inherit; font-weight: 600; color: var(--ink);
+  background: var(--sunken); border: 1.5px solid var(--accent); border-radius: 8px; padding: 2px 8px; outline: none;
+}
+
+.sec-head { display: flex; align-items: center; gap: 8px; margin: 0 2px 12px; }
+.sec-head h2 { font-size: 14px; font-weight: 700; color: var(--sub); letter-spacing: .04em; }
+.count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--sunken); color: var(--sub); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.text-btn { margin-left: auto; background: none; border: 0; color: var(--sub); font-size: 13px; padding: 6px 4px; min-height: 36px; }
+.text-btn:hover { color: var(--ink); }
+
+.peer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.peer {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  animation: rise .35s ease both;
+  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.peer:hover { border-color: var(--sub); }
+.peer.drop { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); transform: scale(1.015); }
+.peer.leaving { animation: leave .3s ease forwards; pointer-events: none; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes leave { to { opacity: 0; transform: translateX(16px); } }
+.peer-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 8px; background: none; border: 0; text-align: left; border-radius: 14px; min-height: 56px; }
+.avatar {
+  width: 46px; height: 46px; border-radius: 15px; flex-shrink: 0; display: grid; place-items: center;
+  font-weight: 700; font-size: 19px;
+  background: hsl(calc(var(--h) * 0.25 + 120) 45% var(--av-bg)); color: hsl(calc(var(--h) * 0.25 + 120) 50% var(--av-fg));
+}
+.peer-text { min-width: 0; }
+.peer-name { font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peer-sub { font-size: 12.5px; color: var(--sub); }
+.icon-btn { width: 48px; height: 48px; border-radius: 14px; background: var(--sunken); border: 0; display: grid; place-items: center; transition: background .2s ease, transform .15s ease; flex-shrink: 0; }
+.icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.icon-btn:active { transform: scale(.94); }
+.icon-btn.accent { background: var(--accent); color: var(--accent-ink); }
+.icon-btn.accent:hover { background: var(--accent); filter: brightness(1.08); color: var(--accent-ink); }
+
+.empty { text-align: center; padding: 28px 12px 12px; color: var(--sub); }
+.radar { position: relative; width: 150px; height: 150px; margin: 0 auto 20px; display: grid; place-items: center; }
+.radar i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--accent); opacity: 0; animation: radar 3.6s ease-out infinite; }
+.radar i:nth-child(2) { animation-delay: 1.2s; }
+.radar i:nth-child(3) { animation-delay: 2.4s; }
+@keyframes radar { 0% { transform: scale(.25); opacity: .6; } 100% { transform: scale(1); opacity: 0; } }
+.radar b { width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; position: relative; }
+.radar b .ic { width: 26px; height: 26px; }
+.empty-title { color: var(--ink); font-weight: 700; font-size: 18px; margin-bottom: 4px; }
+.empty-text { font-size: 14px; line-height: 1.8; max-width: 320px; margin: 0 auto 20px; }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.empty.small { padding: 36px 12px; font-size: 14px; border: 1.5px dashed var(--line); border-radius: 18px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 20px; border-radius: 14px; font-weight: 600; font-size: 15px;
+  background: var(--surface); border: 1px solid var(--line); transition: filter .2s ease, transform .15s ease, border-color .2s ease;
+}
+.btn:hover { border-color: var(--sub); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.block { width: 100%; }
+
+#log { display: flex; flex-direction: column; gap: 10px; }
+.tcard {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; animation: rise .35s ease both;
+}
+.tcard.failed { border-color: var(--danger); }
+.tcard.failed .fmeta { color: var(--danger); }
+.ticon {
+  position: relative; width: 56px; height: 56px; border-radius: 14px; flex-shrink: 0; overflow: hidden;
+  background: var(--accent-soft); color: var(--accent); display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; letter-spacing: .03em;
+}
+.ticon img, .ticon video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ticon .badge { position: absolute; right: 4px; bottom: 4px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; }
+.ticon .badge .ic { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+.tcard.failed .ticon { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.tinfo { flex: 1; min-width: 0; }
+.dir { display: inline-flex; align-items: center; gap: 4px; }
+.fname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmeta { font-size: 13px; color: var(--sub); }
+.bar { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .15s ease; }
+.bar.failed i { background: var(--danger); }
+.tact { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.mini { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--sunken); border: 0; font-size: 14px; font-weight: 600; }
+.mini:hover { color: var(--danger); }
+.save { min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); border: 0; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.save:hover { filter: brightness(1.08); }
+.x { width: 40px; height: 40px; border-radius: 50%; background: none; border: 0; color: var(--sub); display: grid; place-items: center; }
+.x:hover { background: var(--sunken); color: var(--ink); }
+
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 12;
+  display: flex; gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--line);
+}
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; min-height: 56px; background: none; border: 0; border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--sub); position: relative; }
+.tab.on { color: var(--accent); background: var(--accent-soft); }
+.tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; display: grid; place-items: center; }
+
+@media (min-width: 860px) {
+  .layout { grid-template-columns: 420px 1fr; gap: 32px; padding: 12px 24px 40px; }
+  .top { padding-left: 24px; padding-right: 24px; }
+  .banner { margin-left: 24px; margin-right: 24px; }
+  .pane { display: block; }
+  .tabbar { display: none; }
+  #paneLog { position: sticky; top: 76px; }
+}
+
+.overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.overlay.open { opacity: 1; pointer-events: auto; }
+.sheet {
+  width: 100%; max-width: 520px; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); border-radius: 28px 28px 0 0; padding: 12px 22px calc(22px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(100%); transition: transform .3s cubic-bezier(.2,.8,.3,1);
+}
+.overlay.open .sheet { transform: none; }
+.grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 16px; }
+.sheet h2 { font-size: 20px; line-height: 1.4; margin-bottom: 4px; }
+.sheet h2 em { font-style: normal; color: var(--accent); }
+.sheet .desc { color: var(--sub); font-size: 14px; margin-bottom: 16px; }
+@media (min-width: 640px) {
+  .overlay { align-items: center; }
+  .sheet { border-radius: 28px; padding-top: 26px; transform: translateY(20px) scale(.97); opacity: 0; transition: transform .25s ease, opacity .25s ease; box-shadow: var(--shadow); }
+  .overlay.open .sheet { transform: none; opacity: 1; }
+  .grip { display: none; }
+}
+
+.seg { display: flex; padding: 4px; margin: 14px 0 16px; background: var(--sunken); border-radius: 14px; }
+.seg button { flex: 1; min-height: 44px; border: 0; background: none; border-radius: 11px; font-weight: 600; font-size: 14px; color: var(--sub); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pane-s { display: none; }
+.pane-s.on { display: block; }
+
+.drop { display: block; width: 100%; text-align: center; padding: 38px 16px; border: 2px dashed var(--line); border-radius: 20px; background: var(--sunken); transition: border-color .2s ease, background .2s ease; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop .ic { width: 34px; height: 34px; color: var(--accent); margin-bottom: 8px; }
+.drop strong { display: block; font-size: 17px; }
+.drop span { font-size: 13px; color: var(--sub); }
+input[type=file] { display: none; }
+
+.msg { width: 100%; min-height: 120px; max-height: 32vh; resize: none; padding: 14px 16px; background: var(--sunken); color: var(--ink); border: 1.5px solid transparent; border-radius: 16px; font: inherit; line-height: 1.6; outline: none; transition: border-color .2s ease; }
+.msg:focus { border-color: var(--accent); }
+.msg::placeholder { color: var(--sub); opacity: .8; }
+.msg-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.msg-hint { font-size: 12.5px; color: var(--sub); line-height: 1.4; margin-right: auto; }
+
+.or { display: flex; align-items: center; gap: 12px; margin: 16px 0; font-size: 13px; color: var(--sub); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.join-row { display: flex; gap: 10px; }
+.code-in { flex: 1; min-width: 0; min-height: 48px; padding: 0 12px; background: var(--sunken); color: var(--ink); border: 1.5px solid transparent; border-radius: 14px; font: inherit; font-size: 20px; font-weight: 700; letter-spacing: .24em; text-align: center; text-transform: uppercase; outline: none; }
+.code-in:focus { border-color: var(--accent); }
+.code-in::placeholder { font-size: 15px; font-weight: 400; letter-spacing: normal; text-transform: none; color: var(--sub); }
+.note { margin-top: 16px; color: var(--sub); font-size: 12.5px; line-height: 1.7; }
+.code-show { display: block; width: 100%; margin-bottom: 14px; padding: 16px 8px 16px calc(8px + .18em); background: var(--sunken); color: var(--accent); border: 0; border-radius: 18px; font-size: 40px; font-weight: 700; letter-spacing: .18em; text-align: center; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.close-row { margin-top: 12px; }
+
+.qr-sheet { text-align: center; max-width: 380px; }
+.qr-box { display: inline-grid; place-items: center; padding: 16px; margin-bottom: 12px; background: #fff; border-radius: 20px; border: 1px solid var(--line); }
+.qr-box canvas, .qr-box img { display: block; }
+.qr-url { font-size: 12px; color: var(--sub); word-break: break-all; margin-bottom: 8px; }
+
+.dialog { align-items: center; padding: 20px; z-index: 40; }
+.dialog .box { width: 100%; max-width: 480px; max-height: 88dvh; display: flex; flex-direction: column; background: var(--surface); border-radius: 26px; padding: 22px; box-shadow: var(--shadow); transform: translateY(12px) scale(.97); transition: transform .25s cubic-bezier(.2,.8,.3,1); }
+.dialog.open .box { transform: none; }
+.dlg-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dlg-from { font-size: 13px; color: var(--sub); line-height: 1.4; min-width: 0; }
+.dlg-from strong { display: block; font-size: 18px; color: var(--ink); }
+.dlg-more { margin-left: auto; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.dlg-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; background: var(--sunken); border-radius: 16px; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dlg-body a { color: var(--accent); text-underline-offset: 3px; }
+.dlg-act { display: flex; gap: 10px; margin-top: 16px; }
+.dlg-act .btn { flex: 1; }
+
+.toast { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); z-index: 60; transform: translate(-50%, -24px); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); width: max-content; padding: 12px 20px; background: var(--ink); color: var(--bg); border-radius: 999px; font-size: 14px; font-weight: 500; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast .ic { color: var(--ok); }
+.toast.err .ic { color: var(--danger); }
+
+@media (max-width: 380px) {
+  .brand { font-size: 18px; }
+  .pill { padding: 0 12px; }
+  .peer-sub { display: none; }
+  .tcard { flex-wrap: wrap; }
+  .tact { margin-left: auto; }
+  .code-show { font-size: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v1M14 20h3M20 18v3"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M22 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/><circle cx="9" cy="7" r="4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.8 4H7.2a2 2 0 00-1.7 1.1z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-out-arrow" viewBox="0 0 24 24"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></symbol>
+</svg>
 
-<header>
-  <h1>
-    <i class="fa-solid fa-arrow-up-from-bracket site-icon" aria-hidden="true"></i>
-    <span>SimpleDrop</span>
-    <button class="install-btn" id="installBtn" hidden><i class="fa-solid fa-download"></i><span class="install-label">インストール</span></button>
-  </h1>
-  <p><span id="headerScope">同じネットワークの端末が表示されます。</span><strong>タップ</strong>でファイル、<strong>長押し</strong>でメッセージを送れます。</p>
-  <div class="status-row">
-    <span class="status-dot" id="statusDot"></span>
-    <span id="statusText">接続しています…</span>
-    <span class="you-label">あなたの名前:</span>
-    <span class="you-name" id="youName" role="button" tabindex="0" title="タップして名前を変更" aria-label="名前を変更">—</span>
-    <button class="room-chip" id="roomChip" type="button" aria-label="ルームの設定"><i class="fa-solid fa-door-open"></i><span id="roomChipText">ルーム</span></button>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="brand-mark"><svg class="ic"><use href="#i-up"/></svg></span><span>SimpleDrop</span></div>
+    <button class="pill icon-only" id="installBtn" type="button" aria-label="インストール" hidden><svg class="ic"><use href="#i-down"/></svg></button>
+    <button class="pill" id="roomChip" type="button" aria-label="ルームの設定"><svg class="ic"><use href="#i-users"/></svg><span id="roomChipText">ルーム</span></button>
+  </header>
+
+  <div class="banner" id="transferWarning" role="status" hidden>
+    <svg class="ic"><use href="#i-warn"/></svg>
+    <span>送受信中です。完了するまでこのページを離れないでください。</span>
   </div>
-</header>
 
-<div class="transfer-warning" id="transferWarning" role="status" hidden>
-  <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-  <span>送受信中です。完了するまでこのページを離れないでください。</span>
+  <div class="layout">
+    <section class="pane on" id="paneDevices" aria-label="端末">
+      <div class="me">
+        <span class="me-dot" id="statusDot"></span>
+        <div class="me-body">
+          <div class="me-state" id="statusText">接続しています…</div>
+          <div class="me-name" id="youName" role="button" tabindex="0" title="タップして名前を変更" aria-label="名前を変更">—</div>
+        </div>
+      </div>
+
+      <div class="sec-head"><h2 id="scopeTitle">近くの端末</h2><span class="count" id="peerCount">0</span></div>
+      <ul class="peer-list" id="peerList"></ul>
+
+      <div class="empty" id="emptyHint">
+        <div class="radar"><i></i><i></i><i></i><b><svg class="ic"><use href="#i-dev"/></svg></b></div>
+        <div class="empty-title" id="emptyTitle">端末を探しています</div>
+        <p class="empty-text" id="emptyText"></p>
+        <div class="empty-actions">
+          <button class="btn primary" id="roomBtn" type="button"><svg class="ic"><use href="#i-link"/></svg><span id="roomBtnText">ルームで共有</span></button>
+          <button class="btn" id="qrBtn" type="button"><svg class="ic"><use href="#i-qr"/></svg>QRコード</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" id="paneLog" aria-label="転送">
+      <div class="sec-head"><h2>転送</h2><span class="count" id="logCount">0</span><button class="text-btn" id="clearLog" type="button" hidden>すべて消去</button></div>
+      <div id="log"></div>
+      <div class="empty small" id="logEmpty">送受信したファイルがここに表示されます</div>
+    </section>
+  </div>
+
+  <nav class="tabbar" aria-label="表示切り替え">
+    <button class="tab on" id="tabDevices" type="button"><svg class="ic"><use href="#i-dev"/></svg>端末</button>
+    <button class="tab" id="tabLog" type="button"><svg class="ic"><use href="#i-inbox"/></svg>転送<span class="tab-badge" id="tabBadge" hidden>0</span></button>
+  </nav>
 </div>
 
-<main>
-  <div id="field">
-    <div class="empty-hint" id="emptyHint">
-      <div class="empty-hint-text" id="emptyText"></div>
-      <div class="hint-actions">
-        <button class="qr-btn" id="roomBtn" type="button"><i class="fa-solid fa-link"></i><span id="roomBtnText">ルームで共有</span></button>
-        <button class="qr-btn" id="qrBtn" type="button"><i class="fa-solid fa-qrcode"></i>QRコードを表示</button>
+<div class="overlay" id="overlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="送信">
+    <div class="grip"></div>
+    <h2><em id="sheetToName">端末</em><span id="sheetTitleTail">にファイルを送る</span></h2>
+    <div class="seg">
+      <button class="on" id="tabFile" type="button"><svg class="ic"><use href="#i-up"/></svg>ファイル</button>
+      <button id="tabMsg" type="button"><svg class="ic"><use href="#i-msg"/></svg>メッセージ</button>
+    </div>
+    <div class="pane-s on" id="paneFile">
+      <button class="drop" id="dropZone" type="button" aria-label="ファイルを選択">
+        <svg class="ic"><use href="#i-up"/></svg>
+        <strong>ファイルを選ぶ</strong>
+        <span>ドラッグ＆ドロップや貼り付けも可（複数可）</span>
+      </button>
+      <input type="file" id="fileInput" multiple>
+    </div>
+    <div class="pane-s" id="paneMsg">
+      <textarea class="msg" id="msgInput" rows="4" maxlength="5000" placeholder="メッセージやURLを入力"></textarea>
+      <div class="msg-foot">
+        <span class="msg-hint" id="msgHint">Ctrl / ⌘ + Enterで送信</span>
+        <button class="btn primary" id="msgSend" type="button" disabled><svg class="ic"><use href="#i-send"/></svg>送信</button>
       </div>
     </div>
-    <div class="peer-grid" id="peerGrid" hidden></div>
-  </div>
-</main>
-
-<div id="log"></div>
-
-<div class="alert-overlay" id="alertOverlay" role="alertdialog" aria-modal="true" aria-labelledby="alertFromName">
-  <div class="alert-box">
-    <div class="alert-head">
-      <div class="alert-icon"><i class="fa-regular fa-message"></i></div>
-      <div class="alert-from">メッセージが届きました<strong id="alertFromName">—</strong></div>
-      <span class="alert-count" id="alertCount" hidden></span>
-    </div>
-    <div class="alert-body" id="alertBody"></div>
-    <div class="alert-actions">
-      <button class="alert-btn" id="alertCopy" type="button"><i class="fa-regular fa-copy"></i>コピー</button>
-      <button class="alert-btn primary" id="alertClose" type="button">閉じる</button>
-    </div>
+    <div class="close-row"><button class="btn block" id="sheetClose" type="button">閉じる</button></div>
   </div>
 </div>
-
-<div class="toast" id="toast" role="status" aria-live="polite"><i class="fa-solid fa-circle-check"></i><span id="toastText"></span></div>
 
 <div class="overlay" id="roomOverlay">
   <div class="sheet" role="dialog" aria-modal="true" aria-label="ルーム">
-    <div class="sheet-header"><div class="sheet-handle"></div></div>
+    <div class="grip"></div>
     <h2 id="roomTitle">ルームで共有</h2>
-    <div class="sheet-pane active" id="roomPaneIdle">
+    <div class="pane-s on" id="roomPaneIdle">
       <p class="desc">別のネットワークにいる相手とも、ルームコードか招待リンクでつながれます。</p>
-      <button class="send-btn room-create" id="roomCreate" type="button"><i class="fa-solid fa-plus"></i>新しいルームを作る</button>
-      <div class="room-divider">または</div>
-      <div class="room-join-row">
-        <input class="code-input" id="roomCodeInput" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="ルームコード" aria-label="ルームコード">
-        <button class="send-btn" id="roomJoin" type="button" disabled>参加</button>
+      <button class="btn primary block" id="roomCreate" type="button"><svg class="ic"><use href="#i-link"/></svg>新しいルームを作る</button>
+      <div class="or">または</div>
+      <div class="join-row">
+        <input class="code-in" id="roomCodeInput" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="ルームコード" aria-label="ルームコード">
+        <button class="btn primary" id="roomJoin" type="button" disabled>参加</button>
       </div>
-      <p class="room-note">ファイルは端末同士で直接送られ、サーバーは接続の仲介だけを行います。ルームに入っている間は、同じネットワークの端末は表示されません。退出すると元に戻ります。</p>
+      <p class="note">ファイルは端末同士で直接送られ、サーバーは接続の仲介だけを行います。ルームに入っている間は、同じネットワークの端末は表示されません。退出すると元に戻ります。</p>
     </div>
-    <div class="sheet-pane" id="roomPaneActive">
+    <div class="pane-s" id="roomPaneActive">
       <p class="desc">このコードか招待リンクを相手に伝えると、同じルームに参加できます。</p>
-      <button class="room-code-display" id="roomCodeDisplay" type="button" aria-label="ルームコードをコピー"></button>
-      <div class="room-actions">
-        <button class="alert-btn primary" id="roomCopyLink" type="button"><i class="fa-solid fa-link"></i>招待リンクをコピー</button>
-        <button class="alert-btn" id="roomShare" type="button" hidden><i class="fa-solid fa-share-nodes"></i>共有する</button>
-        <button class="alert-btn" id="roomShowQr" type="button"><i class="fa-solid fa-qrcode"></i>QRコードを表示</button>
-        <button class="alert-btn" id="roomLeave" type="button"><i class="fa-solid fa-right-from-bracket"></i>ルームを退出</button>
+      <button class="code-show" id="roomCodeDisplay" type="button" aria-label="ルームコードをコピー"></button>
+      <div class="stack">
+        <button class="btn primary" id="roomCopyLink" type="button"><svg class="ic"><use href="#i-link"/></svg>招待リンクをコピー</button>
+        <button class="btn" id="roomShare" type="button" hidden><svg class="ic"><use href="#i-share"/></svg>共有する</button>
+        <button class="btn" id="roomShowQr" type="button"><svg class="ic"><use href="#i-qr"/></svg>QRコードを表示</button>
+        <button class="btn" id="roomLeave" type="button"><svg class="ic"><use href="#i-out"/></svg>ルームを退出</button>
       </div>
     </div>
-    <button class="sheet-close" id="roomClose" type="button">閉じる</button>
+    <div class="close-row"><button class="btn block" id="roomClose" type="button">閉じる</button></div>
   </div>
 </div>
 
 <div class="overlay" id="qrOverlay">
   <div class="sheet qr-sheet" role="dialog" aria-modal="true" aria-label="QRコード">
-    <div class="sheet-header"><div class="sheet-handle"></div></div>
+    <div class="grip"></div>
     <h2>QRコードを表示</h2>
     <p class="desc" id="qrDesc">他の端末のカメラで読み取ると、このページが開きます。</p>
     <div class="qr-box" id="qrBox"></div>
     <div class="qr-url" id="qrUrl"></div>
-    <button class="sheet-close" id="qrClose">閉じる</button>
+    <div class="close-row"><button class="btn block" id="qrClose" type="button">閉じる</button></div>
   </div>
 </div>
 
-<div class="overlay" id="overlay">
-  <div class="sheet" role="dialog" aria-modal="true" aria-label="送信">
-    <div class="sheet-header"><div class="sheet-handle"></div></div>
-    <h2><span class="to-name" id="sheetToName" style="white-space:nowrap">端末</span><span style="white-space:nowrap" id="sheetTitleTail">にファイルを送る</span></h2>
-    <div class="sheet-tabs">
-      <button class="sheet-tab active" id="tabFile" type="button"><i class="fa-regular fa-file"></i>ファイル</button>
-      <button class="sheet-tab" id="tabMsg" type="button"><i class="fa-regular fa-comment-dots"></i>メッセージ</button>
+<div class="overlay dialog" id="alertOverlay" role="alertdialog" aria-modal="true" aria-labelledby="alertFromName">
+  <div class="box">
+    <div class="dlg-head">
+      <div class="dlg-from">メッセージが届きました<strong id="alertFromName">—</strong></div>
+      <span class="dlg-more" id="alertCount" hidden></span>
     </div>
-    <div class="sheet-pane active" id="paneFile">
-      <p class="desc">画像・動画・PDFなど、ファイルの種類は問いません。</p>
-      <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="ファイルを選択">
-        <div class="dz-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-        <div class="dz-text">タップしてファイルを選ぶ</div>
-        <div class="dz-sub">ドラッグ＆ドロップや貼り付けも可（複数可）</div>
-      </div>
-      <input type="file" id="fileInput" multiple>
+    <div class="dlg-body" id="alertBody"></div>
+    <div class="dlg-act">
+      <button class="btn" id="alertCopy" type="button"><svg class="ic"><use href="#i-copy"/></svg>コピー</button>
+      <button class="btn primary" id="alertClose" type="button">閉じる</button>
     </div>
-    <div class="sheet-pane" id="paneMsg">
-      <textarea class="msg-input" id="msgInput" rows="4" maxlength="5000" placeholder="メッセージやURLを入力"></textarea>
-      <div class="msg-foot">
-        <span class="msg-hint">Ctrl / ⌘ + Enterで送信</span>
-        <button class="send-btn" id="msgSend" type="button" disabled><i class="fa-solid fa-paper-plane"></i>送信</button>
-      </div>
-    </div>
-    <button class="sheet-close" id="sheetClose">閉じる</button>
   </div>
 </div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="ic"><use href="#i-check"/></svg><span id="toastText"></span></div>
 
 <script>
-const SIGNALING_BASE = (location.protocol === "https:" ? "wss:" : "ws:") + "//simple-drop.user-x45.workers.dev/ws";
+const $ = (id) => document.getElementById(id);
+const icon = (n) => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 
+const SIGNALING_BASE = (location.protocol === "https:" ? "wss:" : "ws:") + "//simple-drop.user-x45.workers.dev/ws";
 const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 6;
 const ROOM_CODE_PATTERN = new RegExp(`^[${ROOM_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
+const CHUNK_SIZE = 64 * 1024;
+const READ_BLOCK_SIZE = 4 * 1024 * 1024;
+const BUFFER_HIGH = 8 * 1024 * 1024;
+const BUFFER_LOW = 1024 * 1024;
+const PAINT_INTERVAL_MS = 100;
+const HEARTBEAT_INTERVAL_MS = 4000;
+const SERVER_TIMEOUT_MS = 10000;
+const WATCHDOG_INTERVAL_MS = 2000;
+const NAME_STORAGE_KEY = "simpledrop-my-name";
+const ROOM_STORAGE_KEY = "simpledrop-room";
+const ADJECTIVE_LIST = ["静かな", "素早い", "明るい", "涼しい", "温かい", "小さな", "大きな", "遠い", "近い", "澄んだ", "柔らかい", "鋭い", "陽気な", "穏やかな", "軽やかな", "力強い"];
+const IMAGE_EXTS = ["jpg", "jpeg", "png", "gif", "webp", "avif", "bmp", "svg", "heic", "heif"];
+const VIDEO_EXTS = ["mp4", "mov", "webm", "m4v", "avi", "mkv", "ogv"];
+const URL_PATTERN = /(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/gi;
+const TRAILING_PUNCT = /[.,;:!?'*]+$/;
+
+let ws = null;
+let roomCode = null;
+let roomRole = "join";
+let roomToken = null;
+let roomNotice = null;
+let createRetries = 0;
+let myId = null;
+let myName = null;
+let serverAssignedName = null;
+let customName = localStorage.getItem(NAME_STORAGE_KEY);
+let activeTargetId = null;
+let lastFocusEl = null;
+let intentionalClose = false;
+let reconnectTimer = null;
+let heartbeatTimer = null;
+let watchdogTimer = null;
+let lastServerMessageAt = 0;
+let reconnectAttempts = 0;
+let activeTransferCount = 0;
+let toastTimer = null;
+let currentAlert = null;
+let qrRenderedUrl = null;
+const peers = new Map();
+const peerEls = new Map();
+const connections = new Map();
+const sendQueues = new Map();
+const alertQueue = [];
+
+const statusDot = $("statusDot");
+const statusText = $("statusText");
+const youNameEl = $("youName");
+const peerList = $("peerList");
+const peerCount = $("peerCount");
+const emptyHint = $("emptyHint");
+const emptyText = $("emptyText");
+const emptyTitle = $("emptyTitle");
+const scopeTitle = $("scopeTitle");
+const logEl = $("log");
+const logEmpty = $("logEmpty");
+const logCount = $("logCount");
+const clearLog = $("clearLog");
+const tabBadge = $("tabBadge");
+const tabDevices = $("tabDevices");
+const tabLog = $("tabLog");
+const paneDevices = $("paneDevices");
+const paneLog = $("paneLog");
+const transferWarning = $("transferWarning");
+const overlay = $("overlay");
+const sheetToName = $("sheetToName");
+const sheetTitleTail = $("sheetTitleTail");
+const dropZone = $("dropZone");
+const fileInput = $("fileInput");
+const sheetClose = $("sheetClose");
+const tabFile = $("tabFile");
+const tabMsg = $("tabMsg");
+const paneFile = $("paneFile");
+const paneMsg = $("paneMsg");
+const msgInput = $("msgInput");
+const msgSend = $("msgSend");
+const alertOverlay = $("alertOverlay");
+const alertFromName = $("alertFromName");
+const alertCount = $("alertCount");
+const alertBody = $("alertBody");
+const alertCopy = $("alertCopy");
+const alertClose = $("alertClose");
+const toastEl = $("toast");
+const toastText = $("toastText");
+const qrBtn = $("qrBtn");
+const qrOverlay = $("qrOverlay");
+const qrClose = $("qrClose");
+const qrBox = $("qrBox");
+const qrUrl = $("qrUrl");
+const qrDesc = $("qrDesc");
+const roomChip = $("roomChip");
+const roomChipText = $("roomChipText");
+const roomBtn = $("roomBtn");
+const roomBtnText = $("roomBtnText");
+const roomOverlay = $("roomOverlay");
+const roomTitle = $("roomTitle");
+const roomPaneIdle = $("roomPaneIdle");
+const roomPaneActive = $("roomPaneActive");
+const roomCreate = $("roomCreate");
+const roomCodeInput = $("roomCodeInput");
+const roomJoin = $("roomJoin");
+const roomCodeDisplay = $("roomCodeDisplay");
+const roomCopyLink = $("roomCopyLink");
+const roomShare = $("roomShare");
+const roomShowQr = $("roomShowQr");
+const roomLeave = $("roomLeave");
+const roomClose = $("roomClose");
+const installBtn = $("installBtn");
 
 function normalizeRoomCode(raw) {
-  return String(raw || "")
-    .normalize("NFKC")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
+  return String(raw || "").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 function isValidRoomCode(code) {
@@ -1517,37 +630,76 @@ function connectedLabel() {
   return roomCode ? "ルームに接続中" : "接続中";
 }
 
-const CHUNK_SIZE = 64 * 1024;
-const READ_BLOCK_SIZE = 4 * 1024 * 1024;
-const BUFFER_HIGH = 8 * 1024 * 1024;
-const BUFFER_LOW = 1024 * 1024;
-const PAINT_INTERVAL_MS = 100;
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+}
 
-const ADJECTIVE_LIST = [
-  "静かな", "素早い", "明るい", "涼しい", "温かい", "小さな", "大きな", "遠い",
-  "近い", "澄んだ", "柔らかい", "鋭い", "陽気な", "穏やかな", "軽やかな", "力強い"
-];
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
 
-let ws = null;
-let roomCode = null;
-let roomRole = "join";
-let roomToken = null;
-let roomNotice = null;
-let createRetries = 0;
-let myId = null;
-let myName = null;
-let serverAssignedName = null;
-const NAME_STORAGE_KEY = "simpledrop-my-name";
-let customName = localStorage.getItem(NAME_STORAGE_KEY);
-const peers = new Map();
-const peerNodeEls = new Map();
-let activeTargetId = null;
-let lastFocusEl = null;
-let gridMode = false;
+function showToast(message, isError) {
+  toastText.textContent = message;
+  toastEl.classList.toggle("err", !!isError);
+  toastEl.querySelector("use").setAttribute("href", isError ? "#i-warn" : "#i-check");
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+}
 
-const statusDot = document.getElementById("statusDot");
-const statusText = document.getElementById("statusText");
-const youNameEl = document.getElementById("youName");
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {}
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, ta.value.length);
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch (err) {}
+  ta.remove();
+  return ok;
+}
+
+function setTab(name) {
+  const log = name === "log";
+  paneDevices.classList.toggle("on", !log);
+  paneLog.classList.toggle("on", log);
+  tabDevices.classList.toggle("on", !log);
+  tabLog.classList.toggle("on", log);
+}
+
+tabDevices.addEventListener("click", () => setTab("devices"));
+tabLog.addEventListener("click", () => setTab("log"));
+
+function refreshLog() {
+  const n = logEl.children.length;
+  logEmpty.hidden = n > 0;
+  clearLog.hidden = n === 0;
+  logCount.textContent = n;
+  tabBadge.textContent = n;
+  tabBadge.hidden = n === 0;
+}
+
+clearLog.addEventListener("click", () => {
+  Array.from(logEl.children).forEach((card) => {
+    if (!card.querySelector(".mini")) card.remove();
+  });
+  refreshLog();
+});
 
 youNameEl.addEventListener("click", () => {
   if (youNameEl.querySelector("input")) return;
@@ -1563,6 +715,14 @@ youNameEl.addEventListener("click", () => {
   input.focus();
   input.select();
 
+  const sendRename = (name) => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ type: "rename", name }));
+      } catch (err) {}
+    }
+  };
+
   const commit = () => {
     const value = input.value.trim();
     if (!value) {
@@ -1572,11 +732,7 @@ youNameEl.addEventListener("click", () => {
       const changed = resetName !== myName;
       myName = resetName;
       youNameEl.textContent = myName;
-      if (changed && ws && ws.readyState === WebSocket.OPEN) {
-        try {
-          ws.send(JSON.stringify({ type: "rename", name: resetName }));
-        } catch (err) {}
-      }
+      if (changed) sendRename(resetName);
       showToast("名前をリセットしました");
       return;
     }
@@ -1586,16 +742,13 @@ youNameEl.addEventListener("click", () => {
     localStorage.setItem(NAME_STORAGE_KEY, value);
     myName = value;
     youNameEl.textContent = value;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      try {
-        ws.send(JSON.stringify({ type: "rename", name: value }));
-      } catch (err) {}
-    }
+    sendRename(value);
     showToast("名前を変更しました");
   };
 
   input.addEventListener("blur", commit);
   input.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter") input.blur();
     if (e.key === "Escape") {
       input.value = current;
@@ -1603,176 +756,13 @@ youNameEl.addEventListener("click", () => {
     }
   });
 });
+
 youNameEl.addEventListener("keydown", (e) => {
   if (e.target === youNameEl && (e.key === "Enter" || e.key === " ")) {
     e.preventDefault();
     youNameEl.click();
   }
 });
-const field = document.getElementById("field");
-const peerGrid = document.getElementById("peerGrid");
-const emptyHint = document.getElementById("emptyHint");
-const logEl = document.getElementById("log");
-const qrBtn = document.getElementById("qrBtn");
-const qrOverlay = document.getElementById("qrOverlay");
-const qrClose = document.getElementById("qrClose");
-const qrBox = document.getElementById("qrBox");
-const qrUrl = document.getElementById("qrUrl");
-let qrRenderedUrl = null;
-
-function openQr() {
-  const url = shareUrl();
-  if (qrRenderedUrl !== url) {
-    qrBox.replaceChildren();
-    new QRCode(qrBox, {
-      text: url,
-      width: 200,
-      height: 200,
-      colorDark: "#14231B",
-      colorLight: "#FFFFFF",
-      correctLevel: QRCode.CorrectLevel.M
-    });
-    qrUrl.textContent = url;
-    qrRenderedUrl = url;
-  }
-  qrOverlay.classList.add("open");
-}
-
-function closeQr() {
-  qrOverlay.classList.remove("open");
-}
-
-qrBtn.addEventListener("click", openQr);
-qrClose.addEventListener("click", closeQr);
-qrOverlay.addEventListener("click", (e) => {
-  if (e.target === qrOverlay) closeQr();
-});
-
-function bindSheetSwipeToClose(handleEl, sheetEl, closeFn) {
-  let startY = 0;
-  let currentY = 0;
-  let dragging = false;
-
-  const isDesktop = () => window.matchMedia("(min-width: 769px)").matches;
-  const overlayEl = sheetEl.closest(".overlay");
-  const maxDelta = 240;
-  const baseBlur = overlayEl ? parseFloat(getComputedStyle(overlayEl).backdropFilter.replace(/[^0-9.]/g, "")) || 6 : 6;
-  const baseScrimAlpha = 0.72;
-
-  function onStart(clientY) {
-    if (isDesktop()) return;
-    dragging = true;
-    startY = clientY;
-    currentY = clientY;
-    sheetEl.style.transition = "none";
-    if (overlayEl) overlayEl.style.transition = "none";
-  }
-
-  function onMove(clientY) {
-    if (!dragging) return;
-    currentY = clientY;
-    const raw = currentY - startY;
-    const delta = Math.max(0, raw);
-    const lift = raw < 0 ? -48 * (1 - Math.exp(raw / 80)) : 0;
-    sheetEl.classList.toggle("stretching", raw < 0);
-    sheetEl.style.transform = `translateY(${raw < 0 ? lift : delta}px)`;
-    if (overlayEl) {
-      const ratio = Math.min(delta / maxDelta, 1);
-      const blur = baseBlur * (1 - ratio);
-      overlayEl.style.backdropFilter = `blur(${blur}px)`;
-      overlayEl.style.webkitBackdropFilter = `blur(${blur}px)`;
-      const scrimAlpha = baseScrimAlpha * (1 - ratio);
-      overlayEl.style.background = `rgba(var(--scrim-rgb), ${scrimAlpha})`;
-    }
-  }
-
-  function onEnd() {
-    if (!dragging) return;
-    dragging = false;
-    const delta = Math.max(0, currentY - startY);
-    if (delta > 80) {
-      sheetEl.style.transition = "";
-      sheetEl.classList.remove("stretching");
-    } else {
-      sheetEl.style.transition = "transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1)";
-      setTimeout(() => {
-        sheetEl.style.transition = "";
-        sheetEl.classList.remove("stretching");
-      }, 600);
-    }
-    sheetEl.style.transform = "";
-    if (delta > 80) {
-      if (overlayEl) {
-        overlayEl.style.transition = "";
-        const clearOverlayStyles = () => {
-          overlayEl.style.backdropFilter = "";
-          overlayEl.style.webkitBackdropFilter = "";
-          overlayEl.style.background = "";
-        };
-        overlayEl.addEventListener("transitionend", clearOverlayStyles, { once: true });
-      }
-      closeFn();
-    } else {
-      if (overlayEl) {
-        overlayEl.style.transition = "";
-        overlayEl.style.backdropFilter = "";
-        overlayEl.style.webkitBackdropFilter = "";
-        overlayEl.style.background = "";
-      }
-    }
-  }
-
-  handleEl.addEventListener("touchstart", (e) => onStart(e.touches[0].clientY), { passive: true });
-  handleEl.addEventListener("touchmove", (e) => onMove(e.touches[0].clientY), { passive: true });
-  handleEl.addEventListener("touchend", onEnd);
-  handleEl.addEventListener("touchcancel", onEnd);
-
-  handleEl.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "touch") return;
-    onStart(e.clientY);
-    handleEl.setPointerCapture(e.pointerId);
-  });
-  handleEl.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "touch") return;
-    onMove(e.clientY);
-  });
-  handleEl.addEventListener("pointerup", (e) => {
-    if (e.pointerType === "touch") return;
-    onEnd();
-  });
-}
-
-const overlay = document.getElementById("overlay");
-const sheetToName = document.getElementById("sheetToName");
-const dropZone = document.getElementById("dropZone");
-const fileInput = document.getElementById("fileInput");
-const sheetClose = document.getElementById("sheetClose");
-const sheetTitleTail = document.getElementById("sheetTitleTail");
-const tabFile = document.getElementById("tabFile");
-const tabMsg = document.getElementById("tabMsg");
-const paneFile = document.getElementById("paneFile");
-const paneMsg = document.getElementById("paneMsg");
-const msgInput = document.getElementById("msgInput");
-const msgSend = document.getElementById("msgSend");
-const alertOverlay = document.getElementById("alertOverlay");
-const alertFromName = document.getElementById("alertFromName");
-const alertCount = document.getElementById("alertCount");
-const alertBody = document.getElementById("alertBody");
-const alertCopy = document.getElementById("alertCopy");
-const alertClose = document.getElementById("alertClose");
-const toastEl = document.getElementById("toast");
-const toastText = document.getElementById("toastText");
-
-let intentionalClose = false;
-let reconnectTimer = null;
-let heartbeatTimer = null;
-let watchdogTimer = null;
-let lastServerMessageAt = 0;
-let reconnectAttempts = 0;
-
-const HEARTBEAT_INTERVAL_MS = 4000;
-const SERVER_TIMEOUT_MS = 10000;
-const WATCHDOG_INTERVAL_MS = 2000;
 
 function stopMonitors() {
   clearInterval(heartbeatTimer);
@@ -1784,7 +774,6 @@ function stopMonitors() {
 function startMonitors(socket) {
   stopMonitors();
   lastServerMessageAt = Date.now();
-
   heartbeatTimer = setInterval(() => {
     if (ws !== socket || socket.readyState !== WebSocket.OPEN) return;
     try {
@@ -1793,12 +782,9 @@ function startMonitors(socket) {
       socket.close();
     }
   }, HEARTBEAT_INTERVAL_MS);
-
   watchdogTimer = setInterval(() => {
     if (ws !== socket || socket.readyState !== WebSocket.OPEN) return;
-    if (Date.now() - lastServerMessageAt > SERVER_TIMEOUT_MS) {
-      socket.close();
-    }
+    if (Date.now() - lastServerMessageAt > SERVER_TIMEOUT_MS) socket.close();
   }, WATCHDOG_INTERVAL_MS);
 }
 
@@ -1824,6 +810,15 @@ function closeAllConnections() {
     } catch (err) {}
   });
   connections.clear();
+}
+
+function resetSession() {
+  statusDot.classList.remove("connected");
+  youNameEl.textContent = "";
+  myId = null;
+  myName = null;
+  closeAllConnections();
+  clearAllPeers();
 }
 
 function scheduleReconnect() {
@@ -1853,12 +848,7 @@ function connect() {
   socket.addEventListener("close", () => {
     if (ws !== socket) return;
     stopMonitors();
-    statusDot.classList.remove("connected");
-    youNameEl.textContent = "";
-    myId = null;
-    myName = null;
-    closeAllConnections();
-    clearAllPeers();
+    resetSession();
     if (intentionalClose) {
       statusText.textContent = "非表示のため切断しました";
       return;
@@ -1890,16 +880,9 @@ function disconnect() {
   clearTimeout(reconnectTimer);
   stopMonitors();
   const socket = ws;
-  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
-    socket.close();
-  }
-  statusDot.classList.remove("connected");
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
+  resetSession();
   statusText.textContent = "非表示のため切断しました";
-  youNameEl.textContent = "";
-  myId = null;
-  myName = null;
-  closeAllConnections();
-  clearAllPeers();
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -1915,9 +898,7 @@ window.addEventListener("pagehide", () => {
   intentionalClose = true;
   clearTimeout(reconnectTimer);
   stopMonitors();
-  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-    ws.close(1000, "pagehide");
-  }
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) ws.close(1000, "pagehide");
 });
 
 window.addEventListener("pageshow", (event) => {
@@ -1932,10 +913,8 @@ window.addEventListener("offline", () => {
     ws.close();
   } else {
     stopMonitors();
-    statusDot.classList.remove("connected");
+    resetSession();
     statusText.textContent = "オフラインです";
-    closeAllConnections();
-    clearAllPeers();
   }
 });
 
@@ -1950,16 +929,11 @@ function handleSignalingMessage(data) {
     try {
       ws.send(JSON.stringify({ type: "pong" }));
     } catch (err) {}
+  } else if (data.type === "pong") {
     return;
-  }
-  if (data.type === "pong") {
-    return;
-  }
-  if (data.type === "error") {
+  } else if (data.type === "error") {
     handleRoomError(data.reason);
-    return;
-  }
-  if (data.type === "welcome") {
+  } else if (data.type === "welcome") {
     myId = data.id;
     serverAssignedName = data.name;
     if (roomNotice) {
@@ -1990,23 +964,42 @@ function handleSignalingMessage(data) {
   }
 }
 
+function hueOf(name) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}
+
+function initialOf(name) {
+  const adj = ADJECTIVE_LIST.find((a) => name.startsWith(a));
+  const rest = adj ? name.slice(adj.length) : name;
+  return Array.from(rest || name)[0] || "?";
+}
+
+function updatePeerCount() {
+  peerCount.textContent = peers.size;
+  emptyHint.hidden = peers.size > 0;
+}
+
 function addPeer(id, name) {
   if (peers.has(id)) return;
   peers.set(id, { id, name });
-  renderPeerNode(id, name);
-  emptyHint.style.display = "none";
-  layoutPeers();
+  renderPeer(id, name);
+  updatePeerCount();
 }
 
 function renamePeer(id, name) {
   const peer = peers.get(id);
   if (!peer) return;
   peer.name = name;
-  const el = peerNodeEls.get(id);
+  const el = peerEls.get(id);
   if (el) {
-    const nameEl = el.querySelector(".peer-name");
-    if (nameEl) nameEl.textContent = name;
-    el.setAttribute("aria-label", `${name}に送信`);
+    el.querySelector(".peer-name").textContent = name;
+    const av = el.querySelector(".avatar");
+    av.textContent = initialOf(name);
+    av.style.setProperty("--h", hueOf(name));
+    el.querySelector(".peer-main").setAttribute("aria-label", `${name}にファイルを送る`);
+    el.querySelector(".icon-btn").setAttribute("aria-label", `${name}にメッセージを送る`);
   }
   const conn = connections.get(id);
   if (conn) conn.peerName = name;
@@ -2015,213 +1008,74 @@ function renamePeer(id, name) {
 function removePeer(id) {
   peers.delete(id);
   if (activeTargetId === id) closeUploadSheet();
-  const el = peerNodeEls.get(id);
+  const el = peerEls.get(id);
   if (el) {
     el.classList.add("leaving");
-    setTimeout(() => el.remove(), 500);
-    peerNodeEls.delete(id);
+    setTimeout(() => el.remove(), 300);
+    peerEls.delete(id);
   }
-  layoutPeers();
-  if (peers.size === 0) {
-    emptyHint.style.display = "flex";
-  }
+  updatePeerCount();
   const conn = connections.get(id);
   if (conn) {
     if (conn.incoming) {
       markCardFailed(conn.incoming.card, `${conn.peerName}との接続が切断されました`);
       conn.incoming = null;
+      decActiveTransfers();
     }
     if (conn.outgoing) {
       markCardFailed(conn.outgoing.card, `${conn.peerName}との接続が切断されました`);
       conn.outgoing = null;
+      decActiveTransfers();
     }
     conn.pc.close();
     connections.delete(id);
   }
 }
 
-function nodeSize() {
-  if (window.innerWidth <= 360 || window.innerHeight <= 600) return 96;
-  return window.innerWidth <= 480 ? 112 : 136;
-}
-
-function pickPosition() {
-  const size = nodeSize();
-  const half = size / 2;
-  const w = field.clientWidth || 560;
-  const h = field.clientHeight || 420;
-  const minX = half + 6;
-  const maxX = Math.max(w - half - 6, minX);
-  const minY = half + 14;
-  const maxY = Math.max(h - half - (h < 300 ? 48 : 64), minY);
-  const minDist = size + 8;
-
-  let best = null;
-  let bestScore = -1;
-  for (let i = 0; i < 40; i++) {
-    const x = minX + Math.random() * (maxX - minX);
-    const y = minY + Math.random() * (maxY - minY);
-    let nearest = Infinity;
-    peerNodeEls.forEach((other) => {
-      if (!other.style.left) return;
-      const ox = parseFloat(other.style.left);
-      const oy = parseFloat(other.style.top);
-      nearest = Math.min(nearest, Math.hypot(x - ox, y - oy));
-    });
-    if (nearest >= minDist) return { x, y };
-    if (nearest > bestScore) {
-      bestScore = nearest;
-      best = { x, y };
-    }
-  }
-  return best;
-}
-
-function freeCapacity() {
-  const cell = nodeSize() + 16;
-  const cols = Math.max(1, Math.floor((field.clientWidth || 560) / cell));
-  const rows = Math.max(1, Math.floor(((field.clientHeight || 420) - 64) / cell));
-  return Math.max(3, Math.floor(cols * rows * 0.75));
-}
-
-function placeNode(el) {
-  if (gridMode) {
-    el.style.left = "";
-    el.style.top = "";
-    el.classList.add("in-grid");
-    peerGrid.appendChild(el);
-    return;
-  }
-  el.classList.remove("in-grid");
-  const pos = pickPosition();
-  el.style.left = pos.x + "px";
-  el.style.top = pos.y + "px";
-  field.appendChild(el);
-}
-
-function layoutPeers() {
-  const next = peers.size > freeCapacity();
-  if (next === gridMode) return;
-  gridMode = next;
-  peerGrid.hidden = !gridMode;
-  const nodes = Array.from(peerNodeEls.values());
-  nodes.forEach((el) => {
-    el.style.left = "";
-    el.style.top = "";
-  });
-  nodes.forEach((el) => placeNode(el));
-}
-
-let layoutTimer = null;
-window.addEventListener("resize", () => {
-  clearTimeout(layoutTimer);
-  layoutTimer = setTimeout(layoutPeers, 150);
-});
-
-function renderPeerNode(id, name) {
-  const el = document.createElement("div");
-  el.className = "peer-node";
-  el.setAttribute("role", "button");
-  el.tabIndex = 0;
-  el.setAttribute("aria-label", `${name}に送信`);
-  el.style.setProperty("--drift-delay", (Math.random() * 3) + "s");
-  el.innerHTML = '<div class="glow"></div><div class="peer-name"></div>';
-  const nameEl = el.querySelector(".peer-name");
-  const adj = ADJECTIVE_LIST.find((a) => name.startsWith(a));
-  const rest = adj ? name.slice(adj.length) : name;
-  const numMatch = rest.match(/^(.*?)(\d+)$/);
-  const lines = adj ? [adj] : [];
-  if (numMatch) {
-    lines.push(numMatch[1], numMatch[2]);
-  } else {
-    lines.push(rest);
-  }
-  lines.filter(Boolean).forEach((line, i) => {
-    if (i > 0) nameEl.appendChild(document.createElement("br"));
-    nameEl.appendChild(document.createTextNode(line));
-  });
-  bindPeerGestures(el, id, name);
-  peerNodeEls.set(id, el);
-  placeNode(el);
-}
-
-const LONG_PRESS_MS = 500;
-const MOVE_TOLERANCE = 10;
-
-function bindPeerGestures(el, id, name) {
-  let timer = null;
-  let startX = 0;
-  let startY = 0;
-  let longPressed = false;
-
-  const cancel = () => {
-    clearTimeout(timer);
-    timer = null;
-    el.classList.remove("pressing");
-  };
-
-  el.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    longPressed = false;
-    startX = e.clientX;
-    startY = e.clientY;
-    el.classList.add("pressing");
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      longPressed = true;
-      el.classList.remove("pressing");
-      if (navigator.vibrate) navigator.vibrate(30);
-      openSheet(id, peers.get(id)?.name || name, "message");
-    }, LONG_PRESS_MS);
-  });
-
-  el.addEventListener("pointermove", (e) => {
-    if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > MOVE_TOLERANCE) cancel();
-  });
-
-  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => {
-    el.addEventListener(type, cancel);
-  });
-
-  el.addEventListener("contextmenu", (e) => e.preventDefault());
-
-  el.addEventListener("keydown", (e) => {
-    if (e.target === el && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault();
-      openSheet(id, peers.get(id)?.name || name, "file");
-    }
-  });
-
-  el.addEventListener("dragover", (e) => {
+function renderPeer(id, name) {
+  const li = document.createElement("li");
+  li.className = "peer";
+  li.innerHTML = `
+    <button class="peer-main" type="button" aria-label="${escapeHtml(name)}にファイルを送る">
+      <span class="avatar"></span>
+      <span class="peer-text"><span class="peer-name" style="display:block"></span><span class="peer-sub">タップしてファイルを送る</span></span>
+    </button>
+    <button class="icon-btn" type="button" aria-label="${escapeHtml(name)}にメッセージを送る">${icon("msg")}</button>`;
+  const av = li.querySelector(".avatar");
+  av.textContent = initialOf(name);
+  av.style.setProperty("--h", hueOf(name));
+  li.querySelector(".peer-name").textContent = name;
+  li.querySelector(".peer-main").addEventListener("click", () => openSheet(id, peers.get(id)?.name || name, "file"));
+  li.querySelector(".icon-btn").addEventListener("click", () => openSheet(id, peers.get(id)?.name || name, "message"));
+  li.addEventListener("dragover", (e) => {
     e.preventDefault();
-    el.classList.add("drop-target");
+    li.classList.add("drop");
   });
-
-  el.addEventListener("dragleave", () => el.classList.remove("drop-target"));
-
-  el.addEventListener("drop", (e) => {
+  li.addEventListener("dragleave", () => li.classList.remove("drop"));
+  li.addEventListener("drop", (e) => {
     e.preventDefault();
-    el.classList.remove("drop-target");
+    li.classList.remove("drop");
     const files = Array.from(e.dataTransfer.files);
     if (files.length > 0) sendFiles(id, files);
   });
+  peerEls.set(id, li);
+  peerList.appendChild(li);
+}
 
-  el.addEventListener("click", () => {
-    if (longPressed) {
-      longPressed = false;
-      return;
-    }
-    openSheet(id, peers.get(id)?.name || name, "file");
-  });
+function openOverlay(el) {
+  el.classList.add("open");
+}
+
+function closeOverlay(el) {
+  el.classList.remove("open");
 }
 
 function setSheetMode(mode) {
   const isMsg = mode === "message";
-  tabFile.classList.toggle("active", !isMsg);
-  tabMsg.classList.toggle("active", isMsg);
-  paneFile.classList.toggle("active", !isMsg);
-  paneMsg.classList.toggle("active", isMsg);
+  tabFile.classList.toggle("on", !isMsg);
+  tabMsg.classList.toggle("on", isMsg);
+  paneFile.classList.toggle("on", !isMsg);
+  paneMsg.classList.toggle("on", isMsg);
   sheetTitleTail.textContent = isMsg ? "にメッセージを送る" : "にファイルを送る";
 }
 
@@ -2230,16 +1084,12 @@ function openSheet(id, name, mode) {
   activeTargetId = id;
   sheetToName.textContent = name;
   setSheetMode(mode);
-  overlay.classList.add("open");
-  setTimeout(() => (mode === "message" ? msgInput : dropZone).focus(), 320);
-}
-
-function openUploadSheet(id, name) {
-  openSheet(id, peers.get(id)?.name || name, "file");
+  openOverlay(overlay);
+  if (mode === "message") setTimeout(() => msgInput.focus(), 320);
 }
 
 function closeUploadSheet() {
-  overlay.classList.remove("open");
+  closeOverlay(overlay);
   msgInput.blur();
   activeTargetId = null;
   if (lastFocusEl && lastFocusEl.focus) lastFocusEl.focus();
@@ -2252,20 +1102,14 @@ tabMsg.addEventListener("click", () => {
   setTimeout(() => msgInput.focus(), 50);
 });
 
-function autoGrow() {
-  msgInput.style.height = "auto";
-  msgInput.style.height = Math.min(msgInput.scrollHeight + 2, window.innerHeight * 0.32) + "px";
-}
-
 msgInput.addEventListener("input", () => {
   msgSend.disabled = msgInput.value.trim().length === 0;
-  autoGrow();
+  msgInput.style.height = "auto";
+  msgInput.style.height = Math.min(msgInput.scrollHeight + 2, window.innerHeight * 0.32) + "px";
 });
 
 const hasFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-if (hasFinePointer) {
-  document.querySelector(".msg-hint").textContent = "Enterで送信 ／ Shift + Enterで改行";
-}
+if (hasFinePointer) $("msgHint").textContent = "Enterで送信 ／ Shift + Enterで改行";
 
 msgInput.addEventListener("keydown", (e) => {
   if (e.isComposing || e.keyCode === 229) return;
@@ -2285,8 +1129,6 @@ document.addEventListener("paste", (e) => {
   sendFiles(targetId, files);
 });
 
-msgSend.addEventListener("click", submitMessage);
-
 function submitMessage() {
   const text = msgInput.value.replace(/\r\n/g, "\n").replace(/\s+$/, "");
   if (!text.trim() || !activeTargetId) return;
@@ -2301,19 +1143,13 @@ function submitMessage() {
   closeUploadSheet();
 }
 
+msgSend.addEventListener("click", submitMessage);
 sheetClose.addEventListener("click", closeUploadSheet);
 overlay.addEventListener("click", (e) => {
   if (e.target === overlay) closeUploadSheet();
 });
 
 dropZone.addEventListener("click", () => fileInput.click());
-
-dropZone.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    fileInput.click();
-  }
-});
 
 fileInput.addEventListener("change", () => {
   if (fileInput.files.length > 0) {
@@ -2327,16 +1163,14 @@ fileInput.addEventListener("change", () => {
 
 dropZone.addEventListener("dragover", (e) => {
   e.preventDefault();
-  dropZone.classList.add("dragover");
+  dropZone.classList.add("over");
 });
 
-dropZone.addEventListener("dragleave", () => {
-  dropZone.classList.remove("dragover");
-});
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("over"));
 
 dropZone.addEventListener("drop", (e) => {
   e.preventDefault();
-  dropZone.classList.remove("dragover");
+  dropZone.classList.remove("over");
   if (e.dataTransfer.files.length > 0) {
     const files = Array.from(e.dataTransfer.files);
     const targetId = activeTargetId;
@@ -2345,9 +1179,11 @@ dropZone.addEventListener("drop", (e) => {
   }
 });
 
-const connections = new Map();
-let activeTransferCount = 0;
-const transferWarning = document.getElementById("transferWarning");
+["dragover", "drop"].forEach((type) => {
+  window.addEventListener(type, (e) => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
+  });
+});
 
 function incActiveTransfers() {
   activeTransferCount++;
@@ -2369,25 +1205,16 @@ window.addEventListener("beforeunload", (e) => {
 
 function getOrCreateConnection(peerId, peerName) {
   if (connections.has(peerId)) return connections.get(peerId);
-
-  const pc = new RTCPeerConnection({
-    iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-  });
-
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
   const entry = { pc, dataChannel: null, peerName, incoming: null, outgoing: null };
   connections.set(peerId, entry);
-
   pc.addEventListener("icecandidate", (event) => {
-    if (event.candidate) {
-      sendSignal(peerId, { kind: "ice", candidate: event.candidate });
-    }
+    if (event.candidate) sendSignal(peerId, { kind: "ice", candidate: event.candidate });
   });
-
   pc.addEventListener("datachannel", (event) => {
     entry.dataChannel = event.channel;
     setupDataChannel(entry, peerId);
   });
-
   return entry;
 }
 
@@ -2400,14 +1227,12 @@ function ensureChannel(peerId) {
   const peerName = peers.get(peerId)?.name || "端末";
   const entry = getOrCreateConnection(peerId, peerName);
 
-  if (entry.dataChannel && entry.dataChannel.readyState === "open") {
-    return Promise.resolve(entry);
-  }
+  if (entry.dataChannel && entry.dataChannel.readyState === "open") return Promise.resolve(entry);
   if (entry.opening) return entry.opening;
 
   if (!entry.dataChannel || entry.dataChannel.readyState === "closed" || entry.dataChannel.readyState === "closing") {
-    const dc = entry.pc.createDataChannel("file");
-    entry.dataChannel = dc;
+    const created = entry.pc.createDataChannel("file");
+    entry.dataChannel = created;
     setupDataChannel(entry, peerId);
   }
 
@@ -2444,6 +1269,11 @@ function ensureChannel(peerId) {
   return entry.opening;
 }
 
+async function sendMessage(peerId, text) {
+  const entry = await ensureChannel(peerId);
+  entry.dataChannel.send(JSON.stringify({ message: true, text, sentAt: Date.now() }));
+}
+
 async function sendFile(peerId, file) {
   let entry;
   try {
@@ -2452,15 +1282,14 @@ async function sendFile(peerId, file) {
     showToast("接続できませんでした", true);
     return false;
   }
-  const card = createTransferCard(file.name, file.size, "送信中", true, file.type);
+  const card = createTransferCard(file.name, file.size, `${entry.peerName}へ送信中`, true, file.type, "out");
   attachPreview(card, file.name, file.type, file);
   await beginSending(entry, file, card);
   return true;
 }
 
-const sendQueues = new Map();
-
 function sendFiles(peerId, files) {
+  setTab("log");
   const prev = sendQueues.get(peerId) || Promise.resolve();
   const next = prev.then(async () => {
     for (const file of files) {
@@ -2471,22 +1300,16 @@ function sendFiles(peerId, files) {
   return next;
 }
 
-function setProgress(card, fill, pct) {
-  fill.style.width = pct + "%";
+function setProgress(card, pct) {
+  card.querySelector(".bar i").style.width = pct + "%";
   const meta = card.querySelector(".fmeta");
   if (!meta) return;
   if (!card.dataset.base) card.dataset.base = meta.textContent;
   meta.textContent = `${card.dataset.base} ・ ${pct}%`;
 }
 
-async function sendMessage(peerId, text) {
-  const entry = await ensureChannel(peerId);
-  entry.dataChannel.send(JSON.stringify({ message: true, text, sentAt: Date.now() }));
-}
-
 function beginSending(entry, file, card) {
   const dc = entry.dataChannel;
-  const fill = card.querySelector(".progress-fill");
   const outgoing = { card };
   entry.outgoing = outgoing;
   incActiveTransfers();
@@ -2511,8 +1334,7 @@ function beginSending(entry, file, card) {
     const now = performance.now();
     if (!force && now - lastPaint < PAINT_INTERVAL_MS) return;
     lastPaint = now;
-    const pct = file.size ? Math.min(100, Math.round((sent / file.size) * 100)) : 100;
-    setProgress(card, fill, pct);
+    setProgress(card, file.size ? Math.min(100, Math.round((sent / file.size) * 100)) : 100);
   }
 
   function fail(message) {
@@ -2547,14 +1369,10 @@ function beginSending(entry, file, card) {
 
     try {
       if (file.size === 0) dc.send(new ArrayBuffer(0));
-
       while (pending) {
         const buf = await pending;
         const nextStart = blockStart + buf.byteLength;
-        pending = nextStart < file.size
-          ? file.slice(nextStart, nextStart + READ_BLOCK_SIZE).arrayBuffer()
-          : null;
-
+        pending = nextStart < file.size ? file.slice(nextStart, nextStart + READ_BLOCK_SIZE).arrayBuffer() : null;
         for (let p = 0; p < buf.byteLength; p += chunkSize) {
           if (entry.outgoing !== outgoing) return;
           if (dc.readyState !== "open") throw new Error("closed");
@@ -2576,7 +1394,8 @@ function beginSending(entry, file, card) {
     paint(true);
     entry.outgoing = null;
     decActiveTransfers();
-    card.querySelector(".fmeta").textContent = "送信完了";
+    card.querySelector(".bar").remove();
+    card.querySelector(".fmeta").textContent = `${entry.peerName}へ送信完了 ・ ${formatSize(file.size)}`;
     addCloseButton(card);
   }
 
@@ -2586,8 +1405,7 @@ function beginSending(entry, file, card) {
 function handlePeerSignal(fromId, fromName, payload) {
   if (!payload || typeof payload !== "object") return Promise.resolve();
   const entry = getOrCreateConnection(fromId, fromName);
-  const run = () => processPeerSignal(entry, fromId, payload);
-  entry.signalChain = (entry.signalChain || Promise.resolve()).then(run).catch(() => {});
+  entry.signalChain = (entry.signalChain || Promise.resolve()).then(() => processPeerSignal(entry, fromId, payload)).catch(() => {});
   return entry.signalChain;
 }
 
@@ -2603,7 +1421,6 @@ async function flushPendingIce(entry) {
 
 async function processPeerSignal(entry, fromId, payload) {
   const pc = entry.pc;
-
   if (payload.kind === "offer") {
     await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
     await flushPendingIce(entry);
@@ -2625,7 +1442,7 @@ async function processPeerSignal(entry, fromId, payload) {
   }
 }
 
-function setupDataChannel(entry, peerId) {
+function setupDataChannel(entry) {
   const dc = entry.dataChannel;
   dc.binaryType = "arraybuffer";
 
@@ -2678,24 +1495,15 @@ function setupDataChannel(entry, peerId) {
         return;
       }
       if (meta.meta) {
-        entry.incoming = {
-          name: meta.name,
-          size: meta.size,
-          mime: meta.mime,
-          chunks: [],
-          received: 0,
-          lastPaint: 0,
-          fill: null,
-          card: createTransferCard(meta.name, meta.size, `${entry.peerName}から受信中`, true, meta.mime),
-        };
-        entry.incoming.fill = entry.incoming.card.querySelector(".progress-fill");
+        const card = createTransferCard(meta.name, meta.size, `${entry.peerName}から受信中`, true, meta.mime, "in");
+        const incoming = { name: meta.name, size: meta.size, mime: meta.mime, chunks: [], received: 0, lastPaint: 0, card };
+        entry.incoming = incoming;
         incActiveTransfers();
-        const incoming = entry.incoming;
-        incoming.card._cancel = () => {
+        card._cancel = () => {
           if (entry.incoming !== incoming) return;
           entry.incoming = null;
           decActiveTransfers();
-          markCardFailed(incoming.card, "受信を中止しました");
+          markCardFailed(card, "受信を中止しました");
           try {
             dc.send(JSON.stringify({ abort: "recv" }));
           } catch (err) {}
@@ -2710,8 +1518,7 @@ function setupDataChannel(entry, peerId) {
     const now = performance.now();
     if (now - inc.lastPaint >= PAINT_INTERVAL_MS) {
       inc.lastPaint = now;
-      const pct = Math.min(100, Math.round((inc.received / inc.size) * 100));
-      setProgress(inc.card, inc.fill, pct);
+      setProgress(inc.card, Math.min(100, Math.round((inc.received / inc.size) * 100)));
     }
     if (inc.received >= inc.size) {
       finalizeIncoming(inc, entry.peerName);
@@ -2720,53 +1527,6 @@ function setupDataChannel(entry, peerId) {
     }
   });
 }
-
-function markCardFailed(card, message) {
-  const fmeta = card.querySelector(".fmeta");
-  if (fmeta) fmeta.textContent = message;
-  const track = card.querySelector(".progress-track");
-  if (track) {
-    track.classList.add("failed");
-  }
-  card.classList.add("transfer-failed");
-  const icon = card.querySelector(".transfer-icon");
-  if (icon) {
-    icon.replaceChildren();
-    const i = document.createElement("i");
-    i.className = "fa-solid fa-triangle-exclamation";
-    icon.appendChild(i);
-  }
-  addCloseButton(card);
-}
-
-function finalizeIncoming(inc, peerName) {
-  const blob = new Blob(inc.chunks, { type: inc.mime || "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
-  const card = inc.card;
-  attachPreview(card, inc.name, inc.mime, blob);
-  card.querySelector(".fmeta").textContent = `${peerName}から受信完了`;
-  const track = card.querySelector(".progress-track");
-  if (track) track.remove();
-
-  const dlBtn = document.createElement("button");
-  dlBtn.className = "dl-btn";
-  dlBtn.innerHTML = '<i class="fa-solid fa-download"></i> 保存する';
-  dlBtn.addEventListener("click", () => {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = inc.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  });
-  card.appendChild(dlBtn);
-  addCloseButton(card);
-  showToast(`${peerName}から${inc.name}を受信しました`);
-  if (navigator.vibrate) navigator.vibrate(40);
-}
-
-const IMAGE_EXTS = ["jpg", "jpeg", "png", "gif", "webp", "avif", "bmp", "svg", "heic", "heif"];
-const VIDEO_EXTS = ["mp4", "mov", "webm", "m4v", "avi", "mkv", "ogv"];
 
 function extOf(name) {
   const i = name.lastIndexOf(".");
@@ -2780,44 +1540,21 @@ function kindOf(name, mime) {
   return "file";
 }
 
-function faIconFor(name, mime) {
-  const kind = kindOf(name, mime);
-  const ext = extOf(name);
-  if (kind === "image") return "fa-regular fa-image";
-  if (kind === "video") return "fa-solid fa-film";
-  if (ext === "pdf") return "fa-regular fa-file-pdf";
-  if (["doc", "docx"].includes(ext)) return "fa-regular fa-file-word";
-  if (["xls", "xlsx", "csv"].includes(ext)) return "fa-regular fa-file-excel";
-  if (["ppt", "pptx", "key"].includes(ext)) return "fa-regular fa-file-powerpoint";
-  if (["zip", "rar", "7z", "tar", "gz"].includes(ext)) return "fa-regular fa-file-zipper";
-  if (["mp3", "wav", "m4a", "flac", "aac", "ogg"].includes(ext)) return "fa-regular fa-file-audio";
-  if (["txt", "md", "rtf"].includes(ext)) return "fa-regular fa-file-lines";
-  if (["js", "ts", "html", "css", "json", "py", "java", "c", "cpp", "go", "rs", "sh"].includes(ext)) return "fa-regular fa-file-code";
-  return "fa-regular fa-file";
-}
-
-function setIcon(iconEl, name, mime) {
-  iconEl.replaceChildren();
-  const i = document.createElement("i");
-  i.className = faIconFor(name, mime);
-  iconEl.appendChild(i);
+function setTile(tile, name) {
+  tile.replaceChildren();
+  tile.textContent = (extOf(name) || "FILE").slice(0, 4).toUpperCase();
 }
 
 function attachPreview(card, name, mime, source) {
-  const iconEl = card.querySelector(".transfer-icon");
+  const tile = card.querySelector(".ticon");
   const kind = kindOf(name, mime);
-  if (kind === "file") return null;
-
+  if (kind === "file") return;
   const url = URL.createObjectURL(source);
-  const fallback = () => setIcon(iconEl, name, mime);
-
   if (kind === "image") {
     const img = document.createElement("img");
     img.alt = "";
-    img.addEventListener("load", () => {
-      iconEl.replaceChildren(img);
-    });
-    img.addEventListener("error", fallback);
+    img.addEventListener("load", () => tile.replaceChildren(img));
+    img.addEventListener("error", () => setTile(tile, name));
     img.src = url;
   } else {
     const video = document.createElement("video");
@@ -2825,29 +1562,108 @@ function attachPreview(card, name, mime, source) {
     video.playsInline = true;
     video.preload = "metadata";
     video.addEventListener("loadeddata", () => {
-      iconEl.replaceChildren(video);
+      tile.replaceChildren(video);
       const badge = document.createElement("span");
       badge.className = "badge";
-      badge.innerHTML = '<i class="fa-solid fa-play"></i>';
-      iconEl.appendChild(badge);
+      badge.innerHTML = icon("play");
+      tile.appendChild(badge);
     });
-    video.addEventListener("error", fallback);
+    video.addEventListener("error", () => setTile(tile, name));
     video.src = url + "#t=0.1";
   }
-  return url;
 }
 
-const URL_PATTERN = /(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/gi;
-const TRAILING_PUNCT = /[.,;:!?'*]+$/;
+function createTransferCard(name, size, statusLabel, withProgress, mime, dir) {
+  const card = document.createElement("div");
+  card.className = "tcard";
+  card.innerHTML = `
+    <div class="ticon"></div>
+    <div class="tinfo">
+      <div class="fname">${escapeHtml(name)}</div>
+      <div class="fmeta">${escapeHtml(statusLabel)} ・ ${formatSize(size)}</div>
+      ${withProgress ? '<div class="bar"><i></i></div>' : ""}
+    </div>
+    <div class="tact"></div>`;
+  setTile(card.querySelector(".ticon"), name);
+  logEl.prepend(card);
+  if (withProgress) {
+    const cancelBtn = document.createElement("button");
+    cancelBtn.className = "mini";
+    cancelBtn.type = "button";
+    cancelBtn.textContent = "中止";
+    cancelBtn.addEventListener("click", () => {
+      if (card._cancel) card._cancel();
+    });
+    card.querySelector(".tact").appendChild(cancelBtn);
+  }
+  refreshLog();
+  return card;
+}
+
+function addCloseButton(card) {
+  const act = card.querySelector(".tact");
+  const cancelBtn = act.querySelector(".mini");
+  if (cancelBtn) cancelBtn.remove();
+  card._cancel = null;
+  if (act.querySelector(".x")) return;
+  const closeBtn = document.createElement("button");
+  closeBtn.className = "x";
+  closeBtn.type = "button";
+  closeBtn.setAttribute("aria-label", "閉じる");
+  closeBtn.innerHTML = icon("x");
+  closeBtn.addEventListener("click", () => {
+    card.remove();
+    refreshLog();
+  });
+  act.appendChild(closeBtn);
+}
+
+function markCardFailed(card, message) {
+  const fmeta = card.querySelector(".fmeta");
+  if (fmeta) fmeta.textContent = message;
+  const bar = card.querySelector(".bar");
+  if (bar) bar.classList.add("failed");
+  card.classList.add("failed");
+  const tile = card.querySelector(".ticon");
+  if (tile) {
+    tile.replaceChildren();
+    tile.innerHTML = icon("warn");
+  }
+  addCloseButton(card);
+}
+
+function finalizeIncoming(inc, peerName) {
+  const blob = new Blob(inc.chunks, { type: inc.mime || "application/octet-stream" });
+  const url = URL.createObjectURL(blob);
+  const card = inc.card;
+  attachPreview(card, inc.name, inc.mime, blob);
+  card.querySelector(".fmeta").textContent = `${peerName}から受信完了 ・ ${formatSize(inc.size)}`;
+  const bar = card.querySelector(".bar");
+  if (bar) bar.remove();
+  const dlBtn = document.createElement("button");
+  dlBtn.className = "save";
+  dlBtn.type = "button";
+  dlBtn.innerHTML = icon("down") + "保存";
+  dlBtn.addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = inc.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+  card.querySelector(".tact").prepend(dlBtn);
+  addCloseButton(card);
+  showToast(`${peerName}から${inc.name}を受信しました`);
+  if (navigator.vibrate) navigator.vibrate(40);
+}
 
 function trimUrl(raw) {
   let out = raw;
   for (;;) {
     const before = out;
     out = out.replace(TRAILING_PUNCT, "");
-    if (out.endsWith(")") && (out.match(/\(/g) || []).length < (out.match(/\)/g) || []).length) {
-      out = out.slice(0, -1);
-    }
+    if (out.endsWith(")") && (out.match(/\(/g) || []).length < (out.match(/\)/g) || []).length) out = out.slice(0, -1);
     if (out === before) break;
   }
   return out;
@@ -2861,18 +1677,13 @@ function linkify(container, text) {
   while ((m = URL_PATTERN.exec(text)) !== null) {
     const raw = trimUrl(m[0]);
     if (!raw || raw.length < 5) continue;
-
-    if (m.index > last) {
-      container.appendChild(document.createTextNode(text.slice(last, m.index)));
-    }
-
+    if (m.index > last) container.appendChild(document.createTextNode(text.slice(last, m.index)));
     const href = /^https?:\/\//i.test(raw) ? raw : "https://" + raw;
     let safe = null;
     try {
       const u = new URL(href);
       if ((u.protocol === "http:" || u.protocol === "https:") && u.hostname.includes(".")) safe = u.href;
     } catch (err) {}
-
     if (safe) {
       const a = document.createElement("a");
       a.href = safe;
@@ -2883,18 +1694,12 @@ function linkify(container, text) {
     } else {
       container.appendChild(document.createTextNode(raw));
     }
-
-    const consumedEnd = m.index + raw.length;
-    last = consumedEnd;
-    URL_PATTERN.lastIndex = consumedEnd;
+    const end = m.index + raw.length;
+    last = end;
+    URL_PATTERN.lastIndex = end;
   }
-  if (last < text.length) {
-    container.appendChild(document.createTextNode(text.slice(last)));
-  }
+  if (last < text.length) container.appendChild(document.createTextNode(text.slice(last)));
 }
-
-const alertQueue = [];
-let currentAlert = null;
 
 function enqueueAlert(fromName, text) {
   alertQueue.push({ fromName, text });
@@ -2903,12 +1708,13 @@ function enqueueAlert(fromName, text) {
 }
 
 function updateAlertCount() {
-  if (alertQueue.length > 0) {
-    alertCount.hidden = false;
-    alertCount.textContent = `他${alertQueue.length}件`;
-  } else {
-    alertCount.hidden = true;
-  }
+  alertCount.hidden = alertQueue.length === 0;
+  alertCount.textContent = `他${alertQueue.length}件`;
+}
+
+function resetCopyButton() {
+  alertCopy.classList.remove("done");
+  alertCopy.innerHTML = icon("copy") + "コピー";
 }
 
 function showNextAlert() {
@@ -2919,16 +1725,14 @@ function showNextAlert() {
   alertBody.scrollTop = 0;
   resetCopyButton();
   updateAlertCount();
-  alertOverlay.classList.add("open");
+  openOverlay(alertOverlay);
   if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
 }
 
 function dismissAlert() {
-  alertOverlay.classList.remove("open");
+  closeOverlay(alertOverlay);
   currentAlert = null;
-  if (alertQueue.length > 0) {
-    setTimeout(showNextAlert, 260);
-  }
+  if (alertQueue.length > 0) setTimeout(showNextAlert, 260);
 }
 
 alertClose.addEventListener("click", dismissAlert);
@@ -2936,56 +1740,17 @@ alertOverlay.addEventListener("click", (e) => {
   if (e.target === alertOverlay) dismissAlert();
 });
 
-function resetCopyButton() {
-  alertCopy.classList.remove("done");
-  alertCopy.innerHTML = '<i class="fa-regular fa-copy"></i>コピー';
-}
-
-async function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (err) {}
-  }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.setAttribute("readonly", "");
-  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
-  document.body.appendChild(ta);
-  ta.select();
-  ta.setSelectionRange(0, ta.value.length);
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch (err) {}
-  ta.remove();
-  return ok;
-}
-
 alertCopy.addEventListener("click", async () => {
   if (!currentAlert) return;
   const ok = await copyText(currentAlert.text);
   if (ok) {
     alertCopy.classList.add("done");
-    alertCopy.innerHTML = '<i class="fa-solid fa-check"></i>コピー済み';
+    alertCopy.innerHTML = icon("check") + "コピー済み";
     showToast("クリップボードにコピーしました");
   } else {
     showToast("コピーできませんでした", true);
   }
 });
-
-let toastTimer = null;
-
-function showToast(message, isError) {
-  toastText.textContent = message;
-  const icon = toastEl.querySelector("i");
-  icon.className = isError ? "fa-solid fa-triangle-exclamation" : "fa-solid fa-circle-check";
-  icon.style.color = isError ? "var(--warn)" : "var(--accent)";
-  toastEl.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
-}
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
@@ -2994,80 +1759,6 @@ document.addEventListener("keydown", (e) => {
   else if (roomOverlay.classList.contains("open")) closeRoomSheet();
   else if (overlay.classList.contains("open")) closeUploadSheet();
 });
-
-function formatSize(bytes) {
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-}
-
-function createTransferCard(name, size, statusLabel, withProgress, mime) {
-  const card = document.createElement("div");
-  card.className = "transfer-card";
-  card.innerHTML = `
-    <div class="transfer-icon"><i class="${faIconFor(name, mime)}"></i></div>
-    <div class="transfer-info">
-      <div class="fname">${escapeHtml(name)}</div>
-      <div class="fmeta">${statusLabel} ・ ${formatSize(size)}</div>
-      ${withProgress ? '<div class="progress-track"><div class="progress-fill"></div></div>' : ""}
-    </div>
-  `;
-  logEl.prepend(card);
-  if (withProgress) {
-    const cancelBtn = document.createElement("button");
-    cancelBtn.className = "cancel-btn";
-    cancelBtn.type = "button";
-    cancelBtn.textContent = "中止";
-    cancelBtn.addEventListener("click", () => {
-      if (card._cancel) card._cancel();
-    });
-    card.appendChild(cancelBtn);
-  }
-  return card;
-}
-
-function addCloseButton(card) {
-  const cancelBtn = card.querySelector(".cancel-btn");
-  if (cancelBtn) cancelBtn.remove();
-  card._cancel = null;
-  if (card.querySelector(".transfer-close")) return;
-  const closeBtn = document.createElement("button");
-  closeBtn.className = "transfer-close";
-  closeBtn.setAttribute("aria-label", "閉じる");
-  closeBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
-  closeBtn.addEventListener("click", () => card.remove());
-  card.appendChild(closeBtn);
-}
-
-function escapeHtml(str) {
-  const div = document.createElement("div");
-  div.textContent = str;
-  return div.innerHTML;
-}
-
-bindSheetSwipeToClose(document.querySelector("#overlay .sheet-header"), overlay.querySelector(".sheet"), closeUploadSheet);
-bindSheetSwipeToClose(document.querySelector("#qrOverlay .sheet-header"), qrOverlay.querySelector(".sheet"), closeQr);
-
-const roomChip = document.getElementById("roomChip");
-const roomChipText = document.getElementById("roomChipText");
-const roomBtn = document.getElementById("roomBtn");
-const roomBtnText = document.getElementById("roomBtnText");
-const roomOverlay = document.getElementById("roomOverlay");
-const roomTitle = document.getElementById("roomTitle");
-const roomPaneIdle = document.getElementById("roomPaneIdle");
-const roomPaneActive = document.getElementById("roomPaneActive");
-const roomCreate = document.getElementById("roomCreate");
-const roomCodeInput = document.getElementById("roomCodeInput");
-const roomJoin = document.getElementById("roomJoin");
-const roomCodeDisplay = document.getElementById("roomCodeDisplay");
-const roomCopyLink = document.getElementById("roomCopyLink");
-const roomShare = document.getElementById("roomShare");
-const roomShowQr = document.getElementById("roomShowQr");
-const roomLeave = document.getElementById("roomLeave");
-const roomClose = document.getElementById("roomClose");
-const headerScope = document.getElementById("headerScope");
-const emptyText = document.getElementById("emptyText");
-const qrDesc = document.getElementById("qrDesc");
 
 function inviteUrl(code) {
   const u = new URL(location.href);
@@ -3081,7 +1772,26 @@ function shareUrl() {
   return roomCode ? inviteUrl(roomCode) : location.href;
 }
 
-const ROOM_STORAGE_KEY = "simpledrop-room";
+function openQr() {
+  const url = shareUrl();
+  if (qrRenderedUrl !== url) {
+    qrBox.replaceChildren();
+    new QRCode(qrBox, { text: url, width: 200, height: 200, colorDark: "#14231B", colorLight: "#FFFFFF", correctLevel: QRCode.CorrectLevel.M });
+    qrUrl.textContent = url;
+    qrRenderedUrl = url;
+  }
+  openOverlay(qrOverlay);
+}
+
+function closeQr() {
+  closeOverlay(qrOverlay);
+}
+
+qrBtn.addEventListener("click", openQr);
+qrClose.addEventListener("click", closeQr);
+qrOverlay.addEventListener("click", (e) => {
+  if (e.target === qrOverlay) closeQr();
+});
 
 function stripRoomFromLocation() {
   const u = new URL(location.href);
@@ -3108,46 +1818,26 @@ function readStoredRoom() {
 
 function storeRoom() {
   try {
-    if (roomCode) {
-      sessionStorage.setItem(ROOM_STORAGE_KEY, JSON.stringify({ code: roomCode, role: roomRole, token: roomToken }));
-    } else {
-      sessionStorage.removeItem(ROOM_STORAGE_KEY);
-    }
+    if (roomCode) sessionStorage.setItem(ROOM_STORAGE_KEY, JSON.stringify({ code: roomCode, role: roomRole, token: roomToken }));
+    else sessionStorage.removeItem(ROOM_STORAGE_KEY);
   } catch (err) {}
-}
-
-function formatRoomCode(code) {
-  return code.slice(0, 3) + " " + code.slice(3);
-}
-
-function setLines(el, lines) {
-  el.replaceChildren();
-  lines.forEach((line, i) => {
-    if (i > 0) el.appendChild(document.createElement("br"));
-    el.appendChild(document.createTextNode(line));
-  });
 }
 
 function updateRoomUi() {
   const inRoom = !!roomCode;
-  roomChip.classList.toggle("active", inRoom);
-  roomChipText.textContent = inRoom ? `ルーム ${roomCode}` : "ルーム";
-  headerScope.textContent = inRoom
-    ? "ルームに参加している端末が表示されます。"
-    : "同じネットワークの端末が表示されます。";
+  roomChip.classList.toggle("on", inRoom);
+  roomChipText.textContent = inRoom ? roomCode : "ルーム";
+  scopeTitle.textContent = inRoom ? "ルームの端末" : "近くの端末";
   roomBtnText.textContent = inRoom ? "招待する" : "ルームで共有";
-  qrDesc.textContent = inRoom
-    ? "他の端末のカメラで読み取ると、このルームに参加できます。"
-    : "他の端末のカメラで読み取ると、このページが開きます。";
-  if (inRoom) {
-    setLines(emptyText, [`ルーム ${roomCode} にはまだ誰もいません。`, "招待リンクやQRコードを相手に送ってください。"]);
-  } else {
-    setLines(emptyText, ["まだ誰もいません。", "同じWi-Fiの端末でこのページを開くか、ルームで招待してください。"]);
-  }
+  qrDesc.textContent = inRoom ? "他の端末のカメラで読み取ると、このルームに参加できます。" : "他の端末のカメラで読み取ると、このページが開きます。";
+  emptyTitle.textContent = inRoom ? "まだ誰もいません" : "端末を探しています";
+  emptyText.textContent = inRoom
+    ? `ルーム ${roomCode} に、招待リンクかQRコードで相手を呼びましょう。`
+    : "同じWi-Fiの端末でこのページを開くか、ルームで離れた相手を招待してください。";
   roomTitle.textContent = inRoom ? "ルームに参加中" : "ルームで共有";
-  roomPaneIdle.classList.toggle("active", !inRoom);
-  roomPaneActive.classList.toggle("active", inRoom);
-  roomCodeDisplay.textContent = inRoom ? formatRoomCode(roomCode) : "";
+  roomPaneIdle.classList.toggle("on", !inRoom);
+  roomPaneActive.classList.toggle("on", inRoom);
+  roomCodeDisplay.textContent = inRoom ? roomCode.slice(0, 3) + " " + roomCode.slice(3) : "";
   roomShare.hidden = typeof navigator.share !== "function";
 }
 
@@ -3166,12 +1856,7 @@ function switchRoom(code, role, token) {
       old.close(1000, "switch-room");
     } catch (err) {}
   }
-  statusDot.classList.remove("connected");
-  youNameEl.textContent = "";
-  myId = null;
-  myName = null;
-  closeAllConnections();
-  clearAllPeers();
+  resetSession();
   reconnectAttempts = 0;
   connect();
 }
@@ -3180,11 +1865,11 @@ function openRoomSheet() {
   roomCodeInput.value = "";
   roomJoin.disabled = true;
   updateRoomUi();
-  roomOverlay.classList.add("open");
+  openOverlay(roomOverlay);
 }
 
 function closeRoomSheet() {
-  roomOverlay.classList.remove("open");
+  closeOverlay(roomOverlay);
   roomCodeInput.blur();
 }
 
@@ -3195,13 +1880,9 @@ function handleRoomError(reason) {
     return;
   }
   roomNotice = null;
-  if (reason === "room-full") {
-    showToast("このルームは満員です", true);
-  } else if (reason === "room-not-found") {
-    showToast("ルームが見つかりません。コードと、招待した人がルームに入っているかを確認してください", true);
-  } else {
-    showToast("ルームに接続できませんでした", true);
-  }
+  if (reason === "room-full") showToast("このルームは満員です", true);
+  else if (reason === "room-not-found") showToast("ルームが見つかりません。コードと、招待した人がルームに入っているかを確認してください", true);
+  else showToast("ルームに接続できませんでした", true);
   switchRoom(null);
 }
 
@@ -3239,6 +1920,7 @@ roomOverlay.addEventListener("click", (e) => {
 roomCreate.addEventListener("click", createRoom);
 roomLeave.addEventListener("click", leaveRoom);
 roomJoin.addEventListener("click", () => joinRoom(roomCodeInput.value));
+roomShowQr.addEventListener("click", openQr);
 
 roomCodeInput.addEventListener("input", () => {
   const code = normalizeRoomCode(roomCodeInput.value).slice(0, ROOM_CODE_LENGTH);
@@ -3269,22 +1951,29 @@ roomCopyLink.addEventListener("click", async () => {
 roomShare.addEventListener("click", async () => {
   if (!roomCode || typeof navigator.share !== "function") return;
   try {
-    await navigator.share({
-      title: "SimpleDrop",
-      text: `SimpleDropのルーム ${roomCode} に参加してください`,
-      url: inviteUrl(roomCode)
-    });
+    await navigator.share({ title: "SimpleDrop", text: `SimpleDropのルーム ${roomCode} に参加してください`, url: inviteUrl(roomCode) });
   } catch (err) {}
 });
 
-roomShowQr.addEventListener("click", openQr);
+let deferredInstallPrompt = null;
 
-bindSheetSwipeToClose(document.querySelector("#roomOverlay .sheet-header"), roomOverlay.querySelector(".sheet"), closeRoomSheet);
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  installBtn.hidden = false;
+});
 
-["dragover", "drop"].forEach((type) => {
-  window.addEventListener(type, (e) => {
-    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
-  });
+installBtn.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) return;
+  installBtn.hidden = true;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+});
+
+window.addEventListener("appinstalled", () => {
+  installBtn.hidden = true;
+  deferredInstallPrompt = null;
 });
 
 const initialRoomParam = new URLSearchParams(location.search).get("room");
@@ -3311,30 +2000,9 @@ if (!roomCode && storedRoom) {
 }
 storeRoom();
 updateRoomUi();
-
+updatePeerCount();
+refreshLog();
 if (!document.hidden) connect();
-
-const installBtn = document.getElementById("installBtn");
-let deferredInstallPrompt = null;
-
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  installBtn.hidden = false;
-});
-
-installBtn.addEventListener("click", async () => {
-  if (!deferredInstallPrompt) return;
-  installBtn.hidden = true;
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
-});
-
-window.addEventListener("appinstalled", () => {
-  installBtn.hidden = true;
-  deferredInstallPrompt = null;
-});
 </script>
 </body>
 </html>

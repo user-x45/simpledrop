@@ -1803,16 +1803,19 @@ function markCardFailed(card, message) {
 async function finalizeIncoming(inc, peerName) {
   const card = inc.card;
   let blob;
+  let saveSource;
   try {
     if (inc.sink) {
       const meta = card.querySelector(".fmeta");
       if (meta) meta.textContent = `${peerName}から受信中 ・ 保存しています…`;
       await sinkClose(inc.sink);
       const file = await sinkFile(inc.sink);
+      saveSource = file;
       blob = file.slice(0, file.size, inc.mime || "application/octet-stream");
       card._sink = inc.sink;
     } else {
       blob = new Blob(inc.chunks, { type: inc.mime || "application/octet-stream" });
+      saveSource = blob;
       inc.chunks = null;
     }
   } catch (err) {
@@ -1820,7 +1823,7 @@ async function finalizeIncoming(inc, peerName) {
     markCardFailed(card, "ファイルの保存に失敗しました");
     return;
   }
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(saveSource);
   card._urls.push(url);
   attachPreview(card, inc.name, inc.mime, blob);
   card.querySelector(".fmeta").textContent = `${peerName}から受信完了 ・ ${formatSize(inc.size)}`;
@@ -1831,7 +1834,20 @@ async function finalizeIncoming(inc, peerName) {
   dlBtn.className = "save";
   dlBtn.type = "button";
   dlBtn.innerHTML = icon("down") + "保存";
+  let saving = false;
   dlBtn.addEventListener("click", () => {
+    if (saving) return;
+    saving = true;
+    dlBtn.disabled = true;
+    dlBtn.style.opacity = ".6";
+    dlBtn.innerHTML = icon("down") + "準備中…";
+    setTimeout(() => {
+      saving = false;
+      dlBtn.disabled = false;
+      dlBtn.style.opacity = "";
+      dlBtn.innerHTML = icon("down") + "保存";
+    }, 4000);
+    showToast("ダウンロードを準備しています");
     const a = document.createElement("a");
     a.href = url;
     a.download = inc.name;

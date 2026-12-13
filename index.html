@@ -1664,6 +1664,46 @@ async function cleanupStaleFiles() {
   } catch (err) {}
 }
 
+function swTarget() {
+  return "serviceWorker" in navigator ? navigator.serviceWorker.controller : null;
+}
+
+function swPut(id, file, name) {
+  const target = swTarget();
+  if (!target) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const ch = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 3000);
+    ch.port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    try {
+      target.postMessage({ type: "put", id, file, name }, [ch.port2]);
+    } catch (err) {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}
+
+function swRelease(id) {
+  const target = swTarget();
+  if (target) target.postMessage({ type: "release", id });
+}
+
+function swDownloadUrl(id, name, fileKey) {
+  const u = new URL("sd-download/" + encodeURIComponent(id), document.baseURI);
+  u.searchParams.set("name", name);
+  if (fileKey) u.searchParams.set("file", fileKey);
+  return u.href;
+}
+
+function initServiceWorker() {
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
 async function initStorage() {
   if (typeof Worker === "undefined" || !navigator.storage || !navigator.storage.getDirectory) return;
   if (navigator.locks && navigator.locks.request) {
@@ -1761,6 +1801,10 @@ function createTransferCard(name, size, statusLabel, withProgress, mime, dir) {
 function removeCard(card) {
   (card._urls || []).forEach((u) => URL.revokeObjectURL(u));
   card._urls = [];
+  if (card._dlId) {
+    swRelease(card._dlId);
+    card._dlId = null;
+  }
   if (card._sink) {
     removeSink(card._sink);
     card._sink = null;
@@ -1834,22 +1878,16 @@ async function finalizeIncoming(inc, peerName) {
   dlBtn.className = "save";
   dlBtn.type = "button";
   dlBtn.innerHTML = icon("down") + "保存";
-  let saving = false;
+  const dlId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  let swUrl = null;
+  card._dlId = dlId;
+  swPut(dlId, saveSource, inc.name).then((ok) => {
+    if (ok) swUrl = swDownloadUrl(dlId, inc.name, inc.sink ? inc.sink.file : "");
+  });
   dlBtn.addEventListener("click", () => {
-    if (saving) return;
-    saving = true;
-    dlBtn.disabled = true;
-    dlBtn.style.opacity = ".6";
-    dlBtn.innerHTML = icon("down") + "準備中…";
-    setTimeout(() => {
-      saving = false;
-      dlBtn.disabled = false;
-      dlBtn.style.opacity = "";
-      dlBtn.innerHTML = icon("down") + "保存";
-    }, 4000);
     showToast("ダウンロードを準備しています");
     const a = document.createElement("a");
-    a.href = url;
+    a.href = swUrl || url;
     a.download = inc.name;
     document.body.appendChild(a);
     a.click();
@@ -2205,6 +2243,7 @@ storeRoom();
 updateRoomUi();
 updatePeerCount();
 refreshLog();
+initServiceWorker();
 initStorage();
 if (!document.hidden) connect();
 </script>

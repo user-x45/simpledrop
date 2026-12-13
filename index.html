@@ -228,6 +228,18 @@ h1, h2, p { margin: 0; }
 .x { width: 40px; height: 40px; border-radius: 50%; background: none; border: 0; color: var(--sub); display: grid; place-items: center; }
 .x:hover { background: var(--sunken); color: var(--ink); }
 
+.help-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; margin-bottom: 14px; }
+.help-card h3 { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.help-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; counter-reset: step; }
+.help-steps li { position: relative; padding-left: 40px; font-size: 14.5px; line-height: 1.7; counter-increment: step; }
+.help-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+.help-steps strong { display: block; font-size: 15px; }
+.help-steps span { color: var(--sub); }
+.help-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.7; color: var(--sub); }
+.help-list li { position: relative; padding-left: 16px; }
+.help-list li::before { content: ""; position: absolute; left: 2px; top: .75em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.help-list b { color: var(--ink); font-weight: 600; }
+
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 12;
   display: flex; gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
@@ -243,6 +255,7 @@ h1, h2, p { margin: 0; }
   .top { padding-left: 24px; padding-right: 24px; }
   .banner { margin-left: 24px; margin-right: 24px; }
   .pane { display: block; }
+  #paneHelp { grid-column: 1 / -1; }
   .tabbar { display: none; }
   #paneLog { position: sticky; top: 76px; }
 }
@@ -350,6 +363,7 @@ input[type=file] { display: none; }
   <symbol id="i-dev" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.8 4H7.2a2 2 0 00-1.7 1.1z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
   <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-out-arrow" viewBox="0 0 24 24"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></symbol>
 </svg>
@@ -395,11 +409,43 @@ input[type=file] { display: none; }
       <div id="log"></div>
       <div class="empty small" id="logEmpty">送受信したファイルがここに表示されます</div>
     </section>
+
+    <section class="pane" id="paneHelp" aria-label="使い方">
+      <div class="sec-head"><h2>使い方</h2></div>
+      <div class="help-card">
+        <h3>同じネットワークの端末に送る</h3>
+        <ol class="help-steps">
+          <li><strong>送りたい端末でこのページを開く</strong><span>同じWi-Fiにつながった端末で開くと、「端末」タブに自動で表示されます。</span></li>
+          <li><strong>相手の端末をタップ</strong><span>ファイルを選ぶ画面が開きます。ドラッグ＆ドロップや貼り付けでも送れ、複数ファイルもまとめて送れます。</span></li>
+          <li><strong>メッセージやURLを送る</strong><span>端末横のふきだしボタンから、テキストやリンクを送れます。</span></li>
+          <li><strong>受信したら保存</strong><span>「転送」タブに届いたファイルが表示されます。「保存」を押すと端末に保存されます。</span></li>
+        </ol>
+      </div>
+      <div class="help-card">
+        <h3>離れた相手とルームでつながる</h3>
+        <ol class="help-steps">
+          <li><strong>ルームを作る</strong><span>右上の「ルーム」から「新しいルームを作る」を選ぶと、6文字のコードが発行されます。</span></li>
+          <li><strong>相手を招待する</strong><span>コード、招待リンク、QRコードのいずれかを相手に伝えます。</span></li>
+          <li><strong>相手が参加する</strong><span>招待リンクを開くか、「ルーム」にコードを入力して参加します。</span></li>
+        </ol>
+      </div>
+      <div class="help-card">
+        <h3>知っておくと安心</h3>
+        <ul class="help-list">
+          <li><b>ファイルは端末同士で直接送られます。</b>サーバーは接続の仲介だけを行い、ファイルの中身は通りません。</li>
+          <li><b>送受信中はページを閉じないでください。</b>画面を切り替えたり、別のタブを開いたりして非表示にすると、接続が切れて転送が中断されます。</li>
+          <li><b>ルームに入っている間は、同じネットワークの端末は表示されません。</b>退出すると元に戻ります。</li>
+          <li><b>名前は変更できます。</b>「端末」タブの自分の名前をタップすると、好きな名前に変えられます。</li>
+          <li><b>ホーム画面に追加できます。</b>インストールボタンが表示されたら、アプリのように使えます。</li>
+        </ul>
+      </div>
+    </section>
   </div>
 
   <nav class="tabbar" aria-label="表示切り替え">
     <button class="tab on" id="tabDevices" type="button"><svg class="ic"><use href="#i-dev"/></svg>端末</button>
     <button class="tab" id="tabLog" type="button"><svg class="ic"><use href="#i-inbox"/></svg>転送<span class="tab-badge" id="tabBadge" hidden>0</span></button>
+    <button class="tab" id="tabHelp" type="button"><svg class="ic"><use href="#i-help"/></svg>使い方</button>
   </nav>
 </div>
 
@@ -553,6 +599,8 @@ const clearLog = $("clearLog");
 const tabBadge = $("tabBadge");
 const tabDevices = $("tabDevices");
 const tabLog = $("tabLog");
+const tabHelp = $("tabHelp");
+const paneHelp = $("paneHelp");
 const paneDevices = $("paneDevices");
 const paneLog = $("paneLog");
 const transferWarning = $("transferWarning");
@@ -683,15 +731,17 @@ async function copyText(text) {
 }
 
 function setTab(name) {
-  const log = name === "log";
-  paneDevices.classList.toggle("on", !log);
-  paneLog.classList.toggle("on", log);
-  tabDevices.classList.toggle("on", !log);
-  tabLog.classList.toggle("on", log);
+  paneDevices.classList.toggle("on", name === "devices");
+  paneLog.classList.toggle("on", name === "log");
+  paneHelp.classList.toggle("on", name === "help");
+  tabDevices.classList.toggle("on", name === "devices");
+  tabLog.classList.toggle("on", name === "log");
+  tabHelp.classList.toggle("on", name === "help");
 }
 
 tabDevices.addEventListener("click", () => setTab("devices"));
 tabLog.addEventListener("click", () => setTab("log"));
+tabHelp.addEventListener("click", () => setTab("help"));
 
 function refreshLog() {
   const n = logEl.children.length;

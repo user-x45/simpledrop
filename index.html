@@ -497,6 +497,9 @@ const CHUNK_SIZE = 64 * 1024;
 const READ_BLOCK_SIZE = 4 * 1024 * 1024;
 const BUFFER_HIGH = 8 * 1024 * 1024;
 const BUFFER_LOW = 1024 * 1024;
+const ACK_STEP = 4 * 1024 * 1024;
+const SEND_WINDOW = 32 * 1024 * 1024;
+const PREVIEW_MAX_BYTES = 300 * 1024 * 1024;
 const PAINT_INTERVAL_MS = 100;
 const HEARTBEAT_INTERVAL_MS = 4000;
 const SERVER_TIMEOUT_MS = 10000;
@@ -1326,7 +1329,7 @@ function setProgress(card, pct) {
 
 function beginSending(entry, file, card) {
   const dc = entry.dataChannel;
-  const outgoing = { card };
+  const outgoing = { card, onAck: null, wake: null };
   entry.outgoing = outgoing;
   incActiveTransfers();
   card._cancel = () => {
@@ -1344,7 +1347,18 @@ function beginSending(entry, file, card) {
   dc.bufferedAmountLowThreshold = BUFFER_LOW;
 
   let sent = 0;
+  let acked = 0;
+  let ackSeen = false;
   let lastPaint = 0;
+  outgoing.onAck = (pos) => {
+    ackSeen = true;
+    if (pos > acked) acked = pos;
+    if (outgoing.wake) {
+      const w = outgoing.wake;
+      outgoing.wake = null;
+      w();
+    }
+  };
 
   function paint(force) {
     const now = performance.now();
@@ -1392,6 +1406,11 @@ function beginSending(entry, file, card) {
         for (let p = 0; p < buf.byteLength; p += chunkSize) {
           if (entry.outgoing !== outgoing) return;
           if (dc.readyState !== "open") throw new Error("closed");
+          while (ackSeen && sent - acked > SEND_WINDOW) {
+            if (entry.outgoing !== outgoing || dc.readyState !== "open") break;
+            await Promise.race([new Promise((r) => { outgoing.wake = r; }), new Promise((r) => setTimeout(r, 300))]);
+          }
+          if (entry.outgoing !== outgoing) return;
           if (dc.bufferedAmount > BUFFER_HIGH) await waitDrain();
           if (dc.readyState !== "open") throw new Error("closed");
           const len = Math.min(chunkSize, buf.byteLength - p);
@@ -1458,6 +1477,13 @@ async function processPeerSignal(entry, fromId, payload) {
   }
 }
 
+function sendAck(dc, pos) {
+  if (dc.readyState !== "open") return;
+  try {
+    dc.send(JSON.stringify({ ack: pos }));
+  } catch (err) {}
+}
+
 function setupDataChannel(entry) {
   const dc = entry.dataChannel;
   dc.binaryType = "arraybuffer";
@@ -1487,6 +1513,11 @@ function setupDataChannel(entry) {
         enqueueAlert(entry.peerName, meta.text.slice(0, 5000));
         return;
       }
+      if (typeof meta.ack === "number") {
+        const out = entry.outgoing;
+        if (out && out.onAck) out.onAck(meta.ack);
+        return;
+      }
       if (meta.abort === "send") {
         failIncoming(entry, `${entry.peerName}が送信を中止しました`);
         return;
@@ -1502,8 +1533,13 @@ function setupDataChannel(entry) {
       }
       if (meta.meta) {
         const card = createTransferCard(meta.name, meta.size, `${entry.peerName}から受信中`, true, meta.mime, "in");
-        const incoming = { name: meta.name, size: meta.size, mime: meta.mime, chunks: null, sink: null, received: 0, lastPaint: 0, card };
-        if (opfsReady) incoming.sink = createSink(() => failIncoming(entry, "端末への書き込みに失敗しました。空き容量を確認してください"));
+        const incoming = { name: meta.name, size: meta.size, mime: meta.mime, chunks: null, sink: null, received: 0, acked: 0, lastPaint: 0, card };
+        if (opfsReady) {
+          incoming.sink = createSink(
+            () => failIncoming(entry, "端末への書き込みに失敗しました。空き容量を確認してください"),
+            (pos) => sendAck(dc, pos)
+          );
+        }
         else incoming.chunks = [];
         entry.incoming = incoming;
         incActiveTransfers();
@@ -1520,8 +1556,15 @@ function setupDataChannel(entry) {
     const inc = entry.incoming;
     if (!inc) return;
     const len = event.data.byteLength;
-    if (inc.sink) sinkWrite(inc.sink, event.data);
-    else inc.chunks.push(event.data);
+    if (inc.sink) {
+      sinkWrite(inc.sink, event.data);
+    } else {
+      inc.chunks.push(event.data);
+      if (inc.received + len - inc.acked >= ACK_STEP) {
+        inc.acked = inc.received + len;
+        sendAck(dc, inc.acked);
+      }
+    }
     inc.received += len;
     const now = performance.now();
     if (now - inc.lastPaint >= PAINT_INTERVAL_MS) {
@@ -1536,6 +1579,7 @@ function setupDataChannel(entry) {
 }
 
 const WORKER_SOURCE = `
+const ACK_STEP = ${ACK_STEP};
 const handles = new Map();
 let rootPromise = null;
 const getRoot = () => rootPromise || (rootPromise = navigator.storage.getDirectory());
@@ -1553,7 +1597,7 @@ async function handle(m) {
       const fh = await root.getFileHandle(m.file, { create: true });
       const h = await fh.createSyncAccessHandle();
       h.truncate(0);
-      handles.set(m.id, { h, pos: 0 });
+      handles.set(m.id, { h, pos: 0, reported: 0 });
     } else if (m.type === "write") {
       const s = handles.get(m.id);
       if (!s) return;
@@ -1561,6 +1605,10 @@ async function handle(m) {
       const n = s.h.write(view, { at: s.pos });
       if (n !== view.byteLength) throw new Error("short write");
       s.pos += n;
+      if (s.pos - s.reported >= ACK_STEP) {
+        s.reported = s.pos;
+        postMessage({ type: "written", id: m.id, pos: s.pos });
+      }
     } else if (m.type === "close") {
       const s = handles.get(m.id);
       if (!s) throw new Error("no handle");
@@ -1593,7 +1641,9 @@ function ensureFileWorker() {
     const m = event.data;
     const rec = sinks.get(m.id);
     if (!rec) return;
-    if (m.type === "closed") {
+    if (m.type === "written") {
+      if (rec.onWritten) rec.onWritten(m.pos);
+    } else if (m.type === "closed") {
       if (rec.resolve) rec.resolve();
     } else if (m.type === "error") {
       rec.failed = true;
@@ -1605,11 +1655,11 @@ function ensureFileWorker() {
   return worker;
 }
 
-function createSink(onError) {
+function createSink(onError, onWritten) {
   const id = ++sinkSeq;
   const file = `${OPFS_PREFIX}${SESSION_ID}-${Date.now()}-${id}`;
   const sink = { id, file };
-  sinks.set(id, { onError, failed: false, resolve: null, reject: null });
+  sinks.set(id, { onError, onWritten, failed: false, resolve: null, reject: null });
   ensureFileWorker().postMessage({ type: "open", id, file });
   return sink;
 }
@@ -1743,7 +1793,7 @@ function setTile(tile, name) {
 function attachPreview(card, name, mime, source) {
   const tile = card.querySelector(".ticon");
   const kind = kindOf(name, mime);
-  if (kind === "file") return;
+  if (kind === "file" || source.size > PREVIEW_MAX_BYTES) return;
   const url = URL.createObjectURL(source);
   card._urls.push(url);
   if (kind === "image") {

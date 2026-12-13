@@ -255,7 +255,9 @@ h1, h2, p { margin: 0; }
   .top { padding-left: 24px; padding-right: 24px; }
   .banner { margin-left: 24px; margin-right: 24px; }
   .pane { display: block; }
-  #paneHelp { grid-column: 1 / -1; }
+  #paneDevices { grid-column: 1; grid-row: 1; }
+  #paneHelp { grid-column: 1; grid-row: 2; }
+  #paneLog { grid-column: 2; grid-row: 1 / span 2; }
   .tabbar { display: none; }
   #paneLog { position: sticky; top: 76px; }
 }
@@ -1194,7 +1196,7 @@ function submitMessage() {
   const targetName = peers.get(targetId)?.name || "端末";
   sendMessage(targetId, text)
     .then(() => showToast(`${targetName}に送信しました`))
-    .catch(() => showToast("送信できませんでした", true));
+    .catch((err) => showToast(err && err.message === "peer-gone" ? "送信先の端末が見つかりません" : "送信できませんでした", true));
   msgInput.value = "";
   msgInput.style.height = "auto";
   msgSend.disabled = true;
@@ -1250,7 +1252,23 @@ function incActiveTransfers() {
 
 function decActiveTransfers() {
   activeTransferCount = Math.max(0, activeTransferCount - 1);
-  if (activeTransferCount === 0) transferWarning.hidden = true;
+  if (activeTransferCount === 0) {
+    transferWarning.hidden = true;
+    if (!currentAlert && alertQueue.length > 0) setTimeout(showNextAlert, 300);
+  }
+}
+
+function showTransferScreen() {
+  if (overlay.classList.contains("open")) closeUploadSheet();
+  if (roomOverlay.classList.contains("open")) closeRoomSheet();
+  if (qrOverlay.classList.contains("open")) closeQr();
+  if (currentAlert && alertOverlay.classList.contains("open")) {
+    alertQueue.unshift(currentAlert);
+    currentAlert = null;
+    closeOverlay(alertOverlay);
+    updateAlertCount();
+  }
+  setTab("log");
 }
 
 window.addEventListener("beforeunload", (e) => {
@@ -1282,6 +1300,7 @@ function sendSignal(to, payload) {
 }
 
 function ensureChannel(peerId) {
+  if (!peers.has(peerId)) return Promise.reject(new Error("peer-gone"));
   const peerName = peers.get(peerId)?.name || "端末";
   const entry = getOrCreateConnection(peerId, peerName);
 
@@ -1337,7 +1356,7 @@ async function sendFile(peerId, file) {
   try {
     entry = await ensureChannel(peerId);
   } catch (err) {
-    showToast("接続できませんでした", true);
+    showToast(err && err.message === "peer-gone" ? "送信先の端末が見つかりません" : "接続できませんでした", true);
     return false;
   }
   const card = createTransferCard(file.name, file.size, `${entry.peerName}へ送信中`, true, file.type, "out");
@@ -1643,7 +1662,7 @@ function createTransferCard(name, size, statusLabel, withProgress, mime, dir) {
     <div class="tact"></div>`;
   setTile(card.querySelector(".ticon"), name);
   logEl.prepend(card);
-  setTab("log");
+  showTransferScreen();
   if (withProgress) {
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "mini";

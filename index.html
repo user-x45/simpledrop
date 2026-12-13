@@ -106,8 +106,8 @@ h1, h2, p { margin: 0; }
 }
 .banner .ic { color: var(--accent); }
 
-.layout { flex: 1; display: grid; grid-template-columns: 1fr; gap: 20px; padding: 8px 16px calc(96px + env(safe-area-inset-bottom, 0px)); align-items: start; }
-.pane { display: none; }
+.layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 8px 16px calc(96px + env(safe-area-inset-bottom, 0px)); align-items: start; }
+.pane { display: none; min-width: 0; }
 .pane.on { display: block; }
 
 .me {
@@ -199,7 +199,7 @@ h1, h2, p { margin: 0; }
 
 #log { display: flex; flex-direction: column; gap: 10px; }
 .tcard {
-  display: flex; align-items: center; gap: 12px; padding: 12px;
+  display: flex; align-items: center; gap: 12px; padding: 12px; min-width: 0;
   background: var(--surface); border: 1px solid var(--line); border-radius: 18px; animation: rise .35s ease both;
 }
 .tcard.failed { border-color: var(--danger); }
@@ -216,7 +216,7 @@ h1, h2, p { margin: 0; }
 .tinfo { flex: 1; min-width: 0; }
 .dir { display: inline-flex; align-items: center; gap: 4px; }
 .fname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fmeta { font-size: 13px; color: var(--sub); }
+.fmeta { font-size: 13px; color: var(--sub); overflow-wrap: anywhere; }
 .bar { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; margin-top: 8px; }
 .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .15s ease; }
 .bar.failed i { background: var(--danger); }
@@ -239,7 +239,7 @@ h1, h2, p { margin: 0; }
 .tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; display: grid; place-items: center; }
 
 @media (min-width: 860px) {
-  .layout { grid-template-columns: 420px 1fr; gap: 32px; padding: 12px 24px 40px; }
+  .layout { grid-template-columns: 420px minmax(0, 1fr); gap: 32px; padding: 12px 24px 40px; }
   .top { padding-left: 24px; padding-right: 24px; }
   .banner { margin-left: 24px; margin-right: 24px; }
   .pane { display: block; }
@@ -314,6 +314,7 @@ input[type=file] { display: none; }
 .dlg-act .btn { flex: 1; }
 
 .toast { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); z-index: 60; transform: translate(-50%, -24px); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); width: max-content; padding: 12px 20px; background: var(--ink); color: var(--bg); border-radius: 999px; font-size: 14px; font-weight: 500; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast .ic { color: var(--ok); }
 .toast.err .ic { color: var(--danger); }
@@ -500,6 +501,9 @@ const PAINT_INTERVAL_MS = 100;
 const HEARTBEAT_INTERVAL_MS = 4000;
 const SERVER_TIMEOUT_MS = 10000;
 const WATCHDOG_INTERVAL_MS = 2000;
+const OPFS_PREFIX = "sd-";
+const LOCK_PREFIX = "simpledrop-tab-";
+const SESSION_ID = Math.random().toString(36).slice(2, 10);
 const NAME_STORAGE_KEY = "simpledrop-my-name";
 const ROOM_STORAGE_KEY = "simpledrop-room";
 const ADJECTIVE_LIST = ["静かな", "素早い", "明るい", "涼しい", "温かい", "小さな", "大きな", "遠い", "近い", "澄んだ", "柔らかい", "鋭い", "陽気な", "穏やかな", "軽やかな", "力強い"];
@@ -530,6 +534,10 @@ let activeTransferCount = 0;
 let toastTimer = null;
 let currentAlert = null;
 let qrRenderedUrl = null;
+let fileWorker = null;
+let opfsReady = false;
+let sinkSeq = 0;
+const sinks = new Map();
 const peers = new Map();
 const peerEls = new Map();
 const connections = new Map();
@@ -703,7 +711,7 @@ function refreshLog() {
 
 clearLog.addEventListener("click", () => {
   Array.from(logEl.children).forEach((card) => {
-    if (!card.querySelector(".mini")) card.remove();
+    if (!card.querySelector(".mini")) removeCard(card);
   });
   refreshLog();
 });
@@ -800,13 +808,19 @@ function clearAllPeers() {
   peers.clear();
 }
 
+function failIncoming(entry, message) {
+  const inc = entry.incoming;
+  if (!inc) return;
+  entry.incoming = null;
+  decActiveTransfers();
+  if (inc.sink) removeSink(inc.sink);
+  inc.chunks = null;
+  markCardFailed(inc.card, message);
+}
+
 function closeAllConnections() {
   connections.forEach((conn) => {
-    if (conn.incoming) {
-      markCardFailed(conn.incoming.card, `${conn.peerName}との接続が切断されました`);
-      conn.incoming = null;
-      decActiveTransfers();
-    }
+    failIncoming(conn, `${conn.peerName}との接続が切断されました`);
     if (conn.outgoing) {
       markCardFailed(conn.outgoing.card, `${conn.peerName}との接続が切断されました`);
       conn.outgoing = null;
@@ -1024,11 +1038,7 @@ function removePeer(id) {
   updatePeerCount();
   const conn = connections.get(id);
   if (conn) {
-    if (conn.incoming) {
-      markCardFailed(conn.incoming.card, `${conn.peerName}との接続が切断されました`);
-      conn.incoming = null;
-      decActiveTransfers();
-    }
+    failIncoming(conn, `${conn.peerName}との接続が切断されました`);
     if (conn.outgoing) {
       markCardFailed(conn.outgoing.card, `${conn.peerName}との接続が切断されました`);
       conn.outgoing = null;
@@ -1296,7 +1306,6 @@ async function sendFile(peerId, file) {
 }
 
 function sendFiles(peerId, files) {
-  setTab("log");
   const prev = sendQueues.get(peerId) || Promise.resolve();
   const next = prev.then(async () => {
     for (const file of files) {
@@ -1454,12 +1463,7 @@ function setupDataChannel(entry) {
   dc.binaryType = "arraybuffer";
 
   const markInterrupted = () => {
-    const inc = entry.incoming;
-    if (inc) {
-      entry.incoming = null;
-      decActiveTransfers();
-      markCardFailed(inc.card, `${entry.peerName}との接続が切断されました`);
-    }
+    failIncoming(entry, `${entry.peerName}との接続が切断されました`);
     const out = entry.outgoing;
     if (out) {
       entry.outgoing = null;
@@ -1484,12 +1488,7 @@ function setupDataChannel(entry) {
         return;
       }
       if (meta.abort === "send") {
-        const inc = entry.incoming;
-        if (inc) {
-          entry.incoming = null;
-          decActiveTransfers();
-          markCardFailed(inc.card, `${entry.peerName}が送信を中止しました`);
-        }
+        failIncoming(entry, `${entry.peerName}が送信を中止しました`);
         return;
       }
       if (meta.abort === "recv") {
@@ -1503,14 +1502,14 @@ function setupDataChannel(entry) {
       }
       if (meta.meta) {
         const card = createTransferCard(meta.name, meta.size, `${entry.peerName}から受信中`, true, meta.mime, "in");
-        const incoming = { name: meta.name, size: meta.size, mime: meta.mime, chunks: [], received: 0, lastPaint: 0, card };
+        const incoming = { name: meta.name, size: meta.size, mime: meta.mime, chunks: null, sink: null, received: 0, lastPaint: 0, card };
+        if (opfsReady) incoming.sink = createSink(() => failIncoming(entry, "端末への書き込みに失敗しました。空き容量を確認してください"));
+        else incoming.chunks = [];
         entry.incoming = incoming;
         incActiveTransfers();
         card._cancel = () => {
           if (entry.incoming !== incoming) return;
-          entry.incoming = null;
-          decActiveTransfers();
-          markCardFailed(card, "受信を中止しました");
+          failIncoming(entry, "受信を中止しました");
           try {
             dc.send(JSON.stringify({ abort: "recv" }));
           } catch (err) {}
@@ -1520,19 +1519,168 @@ function setupDataChannel(entry) {
     }
     const inc = entry.incoming;
     if (!inc) return;
-    inc.chunks.push(event.data);
-    inc.received += event.data.byteLength;
+    const len = event.data.byteLength;
+    if (inc.sink) sinkWrite(inc.sink, event.data);
+    else inc.chunks.push(event.data);
+    inc.received += len;
     const now = performance.now();
     if (now - inc.lastPaint >= PAINT_INTERVAL_MS) {
       inc.lastPaint = now;
       setProgress(inc.card, Math.min(100, Math.round((inc.received / inc.size) * 100)));
     }
     if (inc.received >= inc.size) {
-      finalizeIncoming(inc, entry.peerName);
       entry.incoming = null;
-      decActiveTransfers();
+      finalizeIncoming(inc, entry.peerName).finally(decActiveTransfers);
     }
   });
+}
+
+const WORKER_SOURCE = `
+const handles = new Map();
+let rootPromise = null;
+const getRoot = () => rootPromise || (rootPromise = navigator.storage.getDirectory());
+let chain = Promise.resolve();
+async function dropHandle(id) {
+  const s = handles.get(id);
+  if (!s) return;
+  handles.delete(id);
+  try { s.h.close(); } catch (err) {}
+}
+async function handle(m) {
+  try {
+    if (m.type === "open") {
+      const root = await getRoot();
+      const fh = await root.getFileHandle(m.file, { create: true });
+      const h = await fh.createSyncAccessHandle();
+      h.truncate(0);
+      handles.set(m.id, { h, pos: 0 });
+    } else if (m.type === "write") {
+      const s = handles.get(m.id);
+      if (!s) return;
+      const view = new Uint8Array(m.buf);
+      const n = s.h.write(view, { at: s.pos });
+      if (n !== view.byteLength) throw new Error("short write");
+      s.pos += n;
+    } else if (m.type === "close") {
+      const s = handles.get(m.id);
+      if (!s) throw new Error("no handle");
+      s.h.flush();
+      s.h.close();
+      handles.delete(m.id);
+      postMessage({ type: "closed", id: m.id });
+    } else if (m.type === "remove") {
+      await dropHandle(m.id);
+      try {
+        const root = await getRoot();
+        await root.removeEntry(m.file);
+      } catch (err) {}
+    }
+  } catch (err) {
+    await dropHandle(m.id);
+    postMessage({ type: "error", id: m.id });
+  }
+}
+onmessage = (e) => {
+  chain = chain.then(() => handle(e.data));
+};
+`;
+
+function ensureFileWorker() {
+  if (fileWorker) return fileWorker;
+  const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }));
+  const worker = new Worker(url);
+  worker.addEventListener("message", (event) => {
+    const m = event.data;
+    const rec = sinks.get(m.id);
+    if (!rec) return;
+    if (m.type === "closed") {
+      if (rec.resolve) rec.resolve();
+    } else if (m.type === "error") {
+      rec.failed = true;
+      if (rec.reject) rec.reject(new Error("sink"));
+      else if (rec.onError) rec.onError();
+    }
+  });
+  fileWorker = worker;
+  return worker;
+}
+
+function createSink(onError) {
+  const id = ++sinkSeq;
+  const file = `${OPFS_PREFIX}${SESSION_ID}-${Date.now()}-${id}`;
+  const sink = { id, file };
+  sinks.set(id, { onError, failed: false, resolve: null, reject: null });
+  ensureFileWorker().postMessage({ type: "open", id, file });
+  return sink;
+}
+
+function sinkWrite(sink, buf) {
+  const rec = sinks.get(sink.id);
+  if (!rec || rec.failed) return;
+  fileWorker.postMessage({ type: "write", id: sink.id, buf }, [buf]);
+}
+
+function sinkClose(sink) {
+  const rec = sinks.get(sink.id);
+  return new Promise((resolve, reject) => {
+    if (!rec || rec.failed) {
+      reject(new Error("sink"));
+      return;
+    }
+    rec.resolve = resolve;
+    rec.reject = reject;
+    fileWorker.postMessage({ type: "close", id: sink.id });
+  });
+}
+
+function removeSink(sink) {
+  if (!sink || !fileWorker) return;
+  sinks.delete(sink.id);
+  fileWorker.postMessage({ type: "remove", id: sink.id, file: sink.file });
+}
+
+async function sinkFile(sink) {
+  const root = await navigator.storage.getDirectory();
+  const fh = await root.getFileHandle(sink.file);
+  return fh.getFile();
+}
+
+async function cleanupStaleFiles() {
+  if (!navigator.locks || !navigator.locks.query) return;
+  try {
+    const state = await navigator.locks.query();
+    const held = new Set([...(state.held || []), ...(state.pending || [])].map((l) => l.name));
+    const root = await navigator.storage.getDirectory();
+    const names = [];
+    for await (const [name] of root.entries()) names.push(name);
+    for (const name of names) {
+      if (!name.startsWith(OPFS_PREFIX)) continue;
+      const sid = name.split("-")[1];
+      if (held.has(LOCK_PREFIX + sid)) continue;
+      try {
+        await root.removeEntry(name);
+      } catch (err) {}
+    }
+  } catch (err) {}
+}
+
+async function initStorage() {
+  if (typeof Worker === "undefined" || !navigator.storage || !navigator.storage.getDirectory) return;
+  if (navigator.locks && navigator.locks.request) {
+    navigator.locks.request(LOCK_PREFIX + SESSION_ID, () => new Promise(() => {})).catch(() => {});
+  }
+  await cleanupStaleFiles();
+  let probe = null;
+  try {
+    probe = createSink(() => {});
+    const buf = new ArrayBuffer(1);
+    sinkWrite(probe, buf);
+    await sinkClose(probe);
+    opfsReady = true;
+  } catch (err) {
+    opfsReady = false;
+  }
+  if (probe) removeSink(probe);
 }
 
 function extOf(name) {
@@ -1557,6 +1705,7 @@ function attachPreview(card, name, mime, source) {
   const kind = kindOf(name, mime);
   if (kind === "file") return;
   const url = URL.createObjectURL(source);
+  card._urls.push(url);
   if (kind === "image") {
     const img = document.createElement("img");
     img.alt = "";
@@ -1592,7 +1741,9 @@ function createTransferCard(name, size, statusLabel, withProgress, mime, dir) {
     </div>
     <div class="tact"></div>`;
   setTile(card.querySelector(".ticon"), name);
+  card._urls = [];
   logEl.prepend(card);
+  setTab("log");
   if (withProgress) {
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "mini";
@@ -1607,6 +1758,16 @@ function createTransferCard(name, size, statusLabel, withProgress, mime, dir) {
   return card;
 }
 
+function removeCard(card) {
+  (card._urls || []).forEach((u) => URL.revokeObjectURL(u));
+  card._urls = [];
+  if (card._sink) {
+    removeSink(card._sink);
+    card._sink = null;
+  }
+  card.remove();
+}
+
 function addCloseButton(card) {
   const act = card.querySelector(".tact");
   const cancelBtn = act.querySelector(".mini");
@@ -1619,7 +1780,7 @@ function addCloseButton(card) {
   closeBtn.setAttribute("aria-label", "閉じる");
   closeBtn.innerHTML = icon("x");
   closeBtn.addEventListener("click", () => {
-    card.remove();
+    removeCard(card);
     refreshLog();
   });
   act.appendChild(closeBtn);
@@ -1639,12 +1800,31 @@ function markCardFailed(card, message) {
   addCloseButton(card);
 }
 
-function finalizeIncoming(inc, peerName) {
-  const blob = new Blob(inc.chunks, { type: inc.mime || "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
+async function finalizeIncoming(inc, peerName) {
   const card = inc.card;
+  let blob;
+  try {
+    if (inc.sink) {
+      const meta = card.querySelector(".fmeta");
+      if (meta) meta.textContent = `${peerName}から受信中 ・ 保存しています…`;
+      await sinkClose(inc.sink);
+      const file = await sinkFile(inc.sink);
+      blob = file.slice(0, file.size, inc.mime || "application/octet-stream");
+      card._sink = inc.sink;
+    } else {
+      blob = new Blob(inc.chunks, { type: inc.mime || "application/octet-stream" });
+      inc.chunks = null;
+    }
+  } catch (err) {
+    if (inc.sink) removeSink(inc.sink);
+    markCardFailed(card, "ファイルの保存に失敗しました");
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  card._urls.push(url);
   attachPreview(card, inc.name, inc.mime, blob);
   card.querySelector(".fmeta").textContent = `${peerName}から受信完了 ・ ${formatSize(inc.size)}`;
+  card.dataset.base = "";
   const bar = card.querySelector(".bar");
   if (bar) bar.remove();
   const dlBtn = document.createElement("button");
@@ -2009,6 +2189,7 @@ storeRoom();
 updateRoomUi();
 updatePeerCount();
 refreshLog();
+initStorage();
 if (!document.hidden) connect();
 </script>
 </body>

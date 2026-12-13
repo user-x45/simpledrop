@@ -497,16 +497,10 @@ const CHUNK_SIZE = 64 * 1024;
 const READ_BLOCK_SIZE = 4 * 1024 * 1024;
 const BUFFER_HIGH = 8 * 1024 * 1024;
 const BUFFER_LOW = 1024 * 1024;
-const ACK_STEP = 4 * 1024 * 1024;
-const SEND_WINDOW = 32 * 1024 * 1024;
-const PREVIEW_MAX_BYTES = 300 * 1024 * 1024;
 const PAINT_INTERVAL_MS = 100;
 const HEARTBEAT_INTERVAL_MS = 4000;
 const SERVER_TIMEOUT_MS = 10000;
 const WATCHDOG_INTERVAL_MS = 2000;
-const OPFS_PREFIX = "sd-";
-const LOCK_PREFIX = "simpledrop-tab-";
-const SESSION_ID = Math.random().toString(36).slice(2, 10);
 const NAME_STORAGE_KEY = "simpledrop-my-name";
 const ROOM_STORAGE_KEY = "simpledrop-room";
 const ADJECTIVE_LIST = ["静かな", "素早い", "明るい", "涼しい", "温かい", "小さな", "大きな", "遠い", "近い", "澄んだ", "柔らかい", "鋭い", "陽気な", "穏やかな", "軽やかな", "力強い"];
@@ -537,10 +531,6 @@ let activeTransferCount = 0;
 let toastTimer = null;
 let currentAlert = null;
 let qrRenderedUrl = null;
-let fileWorker = null;
-let opfsReady = false;
-let sinkSeq = 0;
-const sinks = new Map();
 const peers = new Map();
 const peerEls = new Map();
 const connections = new Map();
@@ -714,7 +704,7 @@ function refreshLog() {
 
 clearLog.addEventListener("click", () => {
   Array.from(logEl.children).forEach((card) => {
-    if (!card.querySelector(".mini")) removeCard(card);
+    if (!card.querySelector(".mini")) card.remove();
   });
   refreshLog();
 });
@@ -811,19 +801,13 @@ function clearAllPeers() {
   peers.clear();
 }
 
-function failIncoming(entry, message) {
-  const inc = entry.incoming;
-  if (!inc) return;
-  entry.incoming = null;
-  decActiveTransfers();
-  if (inc.sink) removeSink(inc.sink);
-  inc.chunks = null;
-  markCardFailed(inc.card, message);
-}
-
 function closeAllConnections() {
   connections.forEach((conn) => {
-    failIncoming(conn, `${conn.peerName}との接続が切断されました`);
+    if (conn.incoming) {
+      markCardFailed(conn.incoming.card, `${conn.peerName}との接続が切断されました`);
+      conn.incoming = null;
+      decActiveTransfers();
+    }
     if (conn.outgoing) {
       markCardFailed(conn.outgoing.card, `${conn.peerName}との接続が切断されました`);
       conn.outgoing = null;
@@ -1041,7 +1025,11 @@ function removePeer(id) {
   updatePeerCount();
   const conn = connections.get(id);
   if (conn) {
-    failIncoming(conn, `${conn.peerName}との接続が切断されました`);
+    if (conn.incoming) {
+      markCardFailed(conn.incoming.card, `${conn.peerName}との接続が切断されました`);
+      conn.incoming = null;
+      decActiveTransfers();
+    }
     if (conn.outgoing) {
       markCardFailed(conn.outgoing.card, `${conn.peerName}との接続が切断されました`);
       conn.outgoing = null;
@@ -1329,7 +1317,7 @@ function setProgress(card, pct) {
 
 function beginSending(entry, file, card) {
   const dc = entry.dataChannel;
-  const outgoing = { card, onAck: null, wake: null };
+  const outgoing = { card };
   entry.outgoing = outgoing;
   incActiveTransfers();
   card._cancel = () => {
@@ -1347,18 +1335,7 @@ function beginSending(entry, file, card) {
   dc.bufferedAmountLowThreshold = BUFFER_LOW;
 
   let sent = 0;
-  let acked = 0;
-  let ackSeen = false;
   let lastPaint = 0;
-  outgoing.onAck = (pos) => {
-    ackSeen = true;
-    if (pos > acked) acked = pos;
-    if (outgoing.wake) {
-      const w = outgoing.wake;
-      outgoing.wake = null;
-      w();
-    }
-  };
 
   function paint(force) {
     const now = performance.now();
@@ -1406,11 +1383,6 @@ function beginSending(entry, file, card) {
         for (let p = 0; p < buf.byteLength; p += chunkSize) {
           if (entry.outgoing !== outgoing) return;
           if (dc.readyState !== "open") throw new Error("closed");
-          while (ackSeen && sent - acked > SEND_WINDOW) {
-            if (entry.outgoing !== outgoing || dc.readyState !== "open") break;
-            await Promise.race([new Promise((r) => { outgoing.wake = r; }), new Promise((r) => setTimeout(r, 300))]);
-          }
-          if (entry.outgoing !== outgoing) return;
           if (dc.bufferedAmount > BUFFER_HIGH) await waitDrain();
           if (dc.readyState !== "open") throw new Error("closed");
           const len = Math.min(chunkSize, buf.byteLength - p);
@@ -1477,19 +1449,17 @@ async function processPeerSignal(entry, fromId, payload) {
   }
 }
 
-function sendAck(dc, pos) {
-  if (dc.readyState !== "open") return;
-  try {
-    dc.send(JSON.stringify({ ack: pos }));
-  } catch (err) {}
-}
-
 function setupDataChannel(entry) {
   const dc = entry.dataChannel;
   dc.binaryType = "arraybuffer";
 
   const markInterrupted = () => {
-    failIncoming(entry, `${entry.peerName}との接続が切断されました`);
+    const inc = entry.incoming;
+    if (inc) {
+      entry.incoming = null;
+      decActiveTransfers();
+      markCardFailed(inc.card, `${entry.peerName}との接続が切断されました`);
+    }
     const out = entry.outgoing;
     if (out) {
       entry.outgoing = null;
@@ -1513,13 +1483,13 @@ function setupDataChannel(entry) {
         enqueueAlert(entry.peerName, meta.text.slice(0, 5000));
         return;
       }
-      if (typeof meta.ack === "number") {
-        const out = entry.outgoing;
-        if (out && out.onAck) out.onAck(meta.ack);
-        return;
-      }
       if (meta.abort === "send") {
-        failIncoming(entry, `${entry.peerName}が送信を中止しました`);
+        const inc = entry.incoming;
+        if (inc) {
+          entry.incoming = null;
+          decActiveTransfers();
+          markCardFailed(inc.card, `${entry.peerName}が送信を中止しました`);
+        }
         return;
       }
       if (meta.abort === "recv") {
@@ -1533,19 +1503,14 @@ function setupDataChannel(entry) {
       }
       if (meta.meta) {
         const card = createTransferCard(meta.name, meta.size, `${entry.peerName}から受信中`, true, meta.mime, "in");
-        const incoming = { name: meta.name, size: meta.size, mime: meta.mime, chunks: null, sink: null, received: 0, acked: 0, lastPaint: 0, card };
-        if (opfsReady) {
-          incoming.sink = createSink(
-            () => failIncoming(entry, "端末への書き込みに失敗しました。空き容量を確認してください"),
-            (pos) => sendAck(dc, pos)
-          );
-        }
-        else incoming.chunks = [];
+        const incoming = { name: meta.name, size: meta.size, mime: meta.mime, chunks: [], received: 0, lastPaint: 0, card };
         entry.incoming = incoming;
         incActiveTransfers();
         card._cancel = () => {
           if (entry.incoming !== incoming) return;
-          failIncoming(entry, "受信を中止しました");
+          entry.incoming = null;
+          decActiveTransfers();
+          markCardFailed(card, "受信を中止しました");
           try {
             dc.send(JSON.stringify({ abort: "recv" }));
           } catch (err) {}
@@ -1555,222 +1520,19 @@ function setupDataChannel(entry) {
     }
     const inc = entry.incoming;
     if (!inc) return;
-    const len = event.data.byteLength;
-    if (inc.sink) {
-      sinkWrite(inc.sink, event.data);
-    } else {
-      inc.chunks.push(event.data);
-      if (inc.received + len - inc.acked >= ACK_STEP) {
-        inc.acked = inc.received + len;
-        sendAck(dc, inc.acked);
-      }
-    }
-    inc.received += len;
+    inc.chunks.push(event.data);
+    inc.received += event.data.byteLength;
     const now = performance.now();
     if (now - inc.lastPaint >= PAINT_INTERVAL_MS) {
       inc.lastPaint = now;
       setProgress(inc.card, Math.min(100, Math.round((inc.received / inc.size) * 100)));
     }
     if (inc.received >= inc.size) {
+      finalizeIncoming(inc, entry.peerName);
       entry.incoming = null;
-      finalizeIncoming(inc, entry.peerName).finally(decActiveTransfers);
+      decActiveTransfers();
     }
   });
-}
-
-const WORKER_SOURCE = `
-const ACK_STEP = ${ACK_STEP};
-const handles = new Map();
-let rootPromise = null;
-const getRoot = () => rootPromise || (rootPromise = navigator.storage.getDirectory());
-let chain = Promise.resolve();
-async function dropHandle(id) {
-  const s = handles.get(id);
-  if (!s) return;
-  handles.delete(id);
-  try { s.h.close(); } catch (err) {}
-}
-async function handle(m) {
-  try {
-    if (m.type === "open") {
-      const root = await getRoot();
-      const fh = await root.getFileHandle(m.file, { create: true });
-      const h = await fh.createSyncAccessHandle();
-      h.truncate(0);
-      handles.set(m.id, { h, pos: 0, reported: 0 });
-    } else if (m.type === "write") {
-      const s = handles.get(m.id);
-      if (!s) return;
-      const view = new Uint8Array(m.buf);
-      const n = s.h.write(view, { at: s.pos });
-      if (n !== view.byteLength) throw new Error("short write");
-      s.pos += n;
-      if (s.pos - s.reported >= ACK_STEP) {
-        s.reported = s.pos;
-        postMessage({ type: "written", id: m.id, pos: s.pos });
-      }
-    } else if (m.type === "close") {
-      const s = handles.get(m.id);
-      if (!s) throw new Error("no handle");
-      s.h.flush();
-      s.h.close();
-      handles.delete(m.id);
-      postMessage({ type: "closed", id: m.id });
-    } else if (m.type === "remove") {
-      await dropHandle(m.id);
-      try {
-        const root = await getRoot();
-        await root.removeEntry(m.file);
-      } catch (err) {}
-    }
-  } catch (err) {
-    await dropHandle(m.id);
-    postMessage({ type: "error", id: m.id });
-  }
-}
-onmessage = (e) => {
-  chain = chain.then(() => handle(e.data));
-};
-`;
-
-function ensureFileWorker() {
-  if (fileWorker) return fileWorker;
-  const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }));
-  const worker = new Worker(url);
-  worker.addEventListener("message", (event) => {
-    const m = event.data;
-    const rec = sinks.get(m.id);
-    if (!rec) return;
-    if (m.type === "written") {
-      if (rec.onWritten) rec.onWritten(m.pos);
-    } else if (m.type === "closed") {
-      if (rec.resolve) rec.resolve();
-    } else if (m.type === "error") {
-      rec.failed = true;
-      if (rec.reject) rec.reject(new Error("sink"));
-      else if (rec.onError) rec.onError();
-    }
-  });
-  fileWorker = worker;
-  return worker;
-}
-
-function createSink(onError, onWritten) {
-  const id = ++sinkSeq;
-  const file = `${OPFS_PREFIX}${SESSION_ID}-${Date.now()}-${id}`;
-  const sink = { id, file };
-  sinks.set(id, { onError, onWritten, failed: false, resolve: null, reject: null });
-  ensureFileWorker().postMessage({ type: "open", id, file });
-  return sink;
-}
-
-function sinkWrite(sink, buf) {
-  const rec = sinks.get(sink.id);
-  if (!rec || rec.failed) return;
-  fileWorker.postMessage({ type: "write", id: sink.id, buf }, [buf]);
-}
-
-function sinkClose(sink) {
-  const rec = sinks.get(sink.id);
-  return new Promise((resolve, reject) => {
-    if (!rec || rec.failed) {
-      reject(new Error("sink"));
-      return;
-    }
-    rec.resolve = resolve;
-    rec.reject = reject;
-    fileWorker.postMessage({ type: "close", id: sink.id });
-  });
-}
-
-function removeSink(sink) {
-  if (!sink || !fileWorker) return;
-  sinks.delete(sink.id);
-  fileWorker.postMessage({ type: "remove", id: sink.id, file: sink.file });
-}
-
-async function sinkFile(sink) {
-  const root = await navigator.storage.getDirectory();
-  const fh = await root.getFileHandle(sink.file);
-  return fh.getFile();
-}
-
-async function cleanupStaleFiles() {
-  if (!navigator.locks || !navigator.locks.query) return;
-  try {
-    const state = await navigator.locks.query();
-    const held = new Set([...(state.held || []), ...(state.pending || [])].map((l) => l.name));
-    const root = await navigator.storage.getDirectory();
-    const names = [];
-    for await (const [name] of root.entries()) names.push(name);
-    for (const name of names) {
-      if (!name.startsWith(OPFS_PREFIX)) continue;
-      const sid = name.split("-")[1];
-      if (held.has(LOCK_PREFIX + sid)) continue;
-      try {
-        await root.removeEntry(name);
-      } catch (err) {}
-    }
-  } catch (err) {}
-}
-
-function swTarget() {
-  return "serviceWorker" in navigator ? navigator.serviceWorker.controller : null;
-}
-
-function swPut(id, file, name) {
-  const target = swTarget();
-  if (!target) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    const ch = new MessageChannel();
-    const timer = setTimeout(() => resolve(false), 3000);
-    ch.port1.onmessage = () => {
-      clearTimeout(timer);
-      resolve(true);
-    };
-    try {
-      target.postMessage({ type: "put", id, file, name }, [ch.port2]);
-    } catch (err) {
-      clearTimeout(timer);
-      resolve(false);
-    }
-  });
-}
-
-function swRelease(id) {
-  const target = swTarget();
-  if (target) target.postMessage({ type: "release", id });
-}
-
-function swDownloadUrl(id, name, fileKey) {
-  const u = new URL("sd-download/" + encodeURIComponent(id), document.baseURI);
-  u.searchParams.set("name", name);
-  if (fileKey) u.searchParams.set("file", fileKey);
-  return u.href;
-}
-
-function initServiceWorker() {
-  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
-  navigator.serviceWorker.register("sw.js").catch(() => {});
-}
-
-async function initStorage() {
-  if (typeof Worker === "undefined" || !navigator.storage || !navigator.storage.getDirectory) return;
-  if (navigator.locks && navigator.locks.request) {
-    navigator.locks.request(LOCK_PREFIX + SESSION_ID, () => new Promise(() => {})).catch(() => {});
-  }
-  await cleanupStaleFiles();
-  let probe = null;
-  try {
-    probe = createSink(() => {});
-    const buf = new ArrayBuffer(1);
-    sinkWrite(probe, buf);
-    await sinkClose(probe);
-    opfsReady = true;
-  } catch (err) {
-    opfsReady = false;
-  }
-  if (probe) removeSink(probe);
 }
 
 function extOf(name) {
@@ -1793,9 +1555,8 @@ function setTile(tile, name) {
 function attachPreview(card, name, mime, source) {
   const tile = card.querySelector(".ticon");
   const kind = kindOf(name, mime);
-  if (kind === "file" || source.size > PREVIEW_MAX_BYTES) return;
+  if (kind === "file") return;
   const url = URL.createObjectURL(source);
-  card._urls.push(url);
   if (kind === "image") {
     const img = document.createElement("img");
     img.alt = "";
@@ -1831,7 +1592,6 @@ function createTransferCard(name, size, statusLabel, withProgress, mime, dir) {
     </div>
     <div class="tact"></div>`;
   setTile(card.querySelector(".ticon"), name);
-  card._urls = [];
   logEl.prepend(card);
   setTab("log");
   if (withProgress) {
@@ -1848,20 +1608,6 @@ function createTransferCard(name, size, statusLabel, withProgress, mime, dir) {
   return card;
 }
 
-function removeCard(card) {
-  (card._urls || []).forEach((u) => URL.revokeObjectURL(u));
-  card._urls = [];
-  if (card._dlId) {
-    swRelease(card._dlId);
-    card._dlId = null;
-  }
-  if (card._sink) {
-    removeSink(card._sink);
-    card._sink = null;
-  }
-  card.remove();
-}
-
 function addCloseButton(card) {
   const act = card.querySelector(".tact");
   const cancelBtn = act.querySelector(".mini");
@@ -1874,7 +1620,7 @@ function addCloseButton(card) {
   closeBtn.setAttribute("aria-label", "閉じる");
   closeBtn.innerHTML = icon("x");
   closeBtn.addEventListener("click", () => {
-    removeCard(card);
+    card.remove();
     refreshLog();
   });
   act.appendChild(closeBtn);
@@ -1894,50 +1640,21 @@ function markCardFailed(card, message) {
   addCloseButton(card);
 }
 
-async function finalizeIncoming(inc, peerName) {
+function finalizeIncoming(inc, peerName) {
+  const blob = new Blob(inc.chunks, { type: inc.mime || "application/octet-stream" });
+  const url = URL.createObjectURL(blob);
   const card = inc.card;
-  let blob;
-  let saveSource;
-  try {
-    if (inc.sink) {
-      const meta = card.querySelector(".fmeta");
-      if (meta) meta.textContent = `${peerName}から受信中 ・ 保存しています…`;
-      await sinkClose(inc.sink);
-      const file = await sinkFile(inc.sink);
-      saveSource = file;
-      blob = file.slice(0, file.size, inc.mime || "application/octet-stream");
-      card._sink = inc.sink;
-    } else {
-      blob = new Blob(inc.chunks, { type: inc.mime || "application/octet-stream" });
-      saveSource = blob;
-      inc.chunks = null;
-    }
-  } catch (err) {
-    if (inc.sink) removeSink(inc.sink);
-    markCardFailed(card, "ファイルの保存に失敗しました");
-    return;
-  }
-  const url = URL.createObjectURL(saveSource);
-  card._urls.push(url);
   attachPreview(card, inc.name, inc.mime, blob);
   card.querySelector(".fmeta").textContent = `${peerName}から受信完了 ・ ${formatSize(inc.size)}`;
-  card.dataset.base = "";
   const bar = card.querySelector(".bar");
   if (bar) bar.remove();
   const dlBtn = document.createElement("button");
   dlBtn.className = "save";
   dlBtn.type = "button";
   dlBtn.innerHTML = icon("down") + "保存";
-  const dlId = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  let swUrl = null;
-  card._dlId = dlId;
-  swPut(dlId, saveSource, inc.name).then((ok) => {
-    if (ok) swUrl = swDownloadUrl(dlId, inc.name, inc.sink ? inc.sink.file : "");
-  });
   dlBtn.addEventListener("click", () => {
-    showToast("ダウンロードを準備しています");
     const a = document.createElement("a");
-    a.href = swUrl || url;
+    a.href = url;
     a.download = inc.name;
     document.body.appendChild(a);
     a.click();
@@ -2293,8 +2010,6 @@ storeRoom();
 updateRoomUi();
 updatePeerCount();
 refreshLog();
-initServiceWorker();
-initStorage();
 if (!document.hidden) connect();
 </script>
 </body>
